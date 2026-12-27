@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { collection, addDoc, getDocs, query, where } from "firebase/firestore";
 import { db } from "../firebaseConfig";
+import { restoreBackup } from "../services/backupService";
 
 function RestorePage() {
   const [file, setFile] = useState(null);
@@ -28,75 +28,15 @@ function RestorePage() {
       const text = await file.text();
       const data = JSON.parse(text);
 
-      let clientsAdded = 0;
-      let clientsSkipped = 0;
-      let productsAdded = 0;
-      let productsSkipped = 0;
-
-      // ── استرجاع العملاء ──
-      if (data.clients && data.clients.length > 0) {
-        addLog(`📋 بدء استرجاع ${data.clients.length} عميل...`);
-
-        for (const client of data.clients) {
-          try {
-            // تحقق إذا العميل موجود بنفس الكود
-            const q = query(
-              collection(db, "clients"),
-              where("code", "==", client.code || client.clientCode || "")
-            );
-            const existing = await getDocs(q);
-
-            if (!existing.empty) {
-              clientsSkipped++;
-              addLog(`⏭️ تم تخطي العميل: ${client.name} (موجود مسبقاً)`);
-            } else {
-              const { id, ...clientData } = client;
-              await addDoc(collection(db, "clients"), {
-                ...clientData,
-                restoredAt: new Date().toISOString(),
-              });
-              clientsAdded++;
-              addLog(`✅ تم إضافة العميل: ${client.name}`);
-            }
-          } catch (err) {
-            addLog(`❌ خطأ في العميل ${client.name}: ${err.message}`);
-          }
-        }
+      const result = await restoreBackup(db, data, addLog);
+      setStats(result);
+      if (result.failed > 0) {
+        setStatus("error");
+        addLog(`⚠️ الاسترجاع خلص لكن ${result.failed} عنصر ماتسجلش. راجع السجل وجرّب تاني.`);
+      } else {
+        setStatus("success");
+        addLog("🎉 اكتمل الاستيراد بنجاح!");
       }
-
-      // ── استرجاع المنتجات ──
-      if (data.products && data.products.length > 0) {
-        addLog(`📦 بدء استرجاع ${data.products.length} منتج...`);
-
-        for (const product of data.products) {
-          try {
-            const q = query(
-              collection(db, "products"),
-              where("name", "==", product.name)
-            );
-            const existing = await getDocs(q);
-
-            if (!existing.empty) {
-              productsSkipped++;
-              addLog(`⏭️ تم تخطي المنتج: ${product.name} (موجود مسبقاً)`);
-            } else {
-              const { id, ...productData } = product;
-              await addDoc(collection(db, "products"), {
-                ...productData,
-                restoredAt: new Date().toISOString(),
-              });
-              productsAdded++;
-              addLog(`✅ تم إضافة المنتج: ${product.name}`);
-            }
-          } catch (err) {
-            addLog(`❌ خطأ في المنتج ${product.name}: ${err.message}`);
-          }
-        }
-      }
-
-      setStats({ clientsAdded, clientsSkipped, productsAdded, productsSkipped });
-      setStatus("success");
-      addLog("🎉 اكتمل الاستيراد بنجاح!");
     } catch (err) {
       setStatus("error");
       addLog(`❌ خطأ في قراءة الملف: ${err.message}`);
@@ -111,7 +51,7 @@ function RestorePage() {
           استرجاع البيانات 🔄
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 font-bold mt-1">
-          ارفع ملف الباك اب لاسترجاع العملاء والمنتجات
+          ارفع ملف الباك اب لاسترجاع العملاء والمنتجات والدفتر
         </p>
       </div>
 
@@ -121,7 +61,7 @@ function RestorePage() {
         <div>
           <p className="font-black text-amber-800 dark:text-amber-400 text-sm">تنبيه مهم</p>
           <p className="text-xs text-amber-700 dark:text-amber-500 font-bold mt-1">
-            الاستيراد لن يحذف أي بيانات موجودة — فقط يضيف الجديد. العملاء والمنتجات الموجودة مسبقاً سيتم تخطيها تلقائياً.
+            الاستيراد لن يحذف أي بيانات موجودة — فقط يضيف الجديد. العملاء والمنتجات الموجودة مسبقاً سيتم تخطيها تلقائياً، واللي اتحذف بعد الباك اب هيرجع.
           </p>
         </div>
       </div>
@@ -166,7 +106,7 @@ function RestorePage() {
 
       {/* الإحصائيات */}
       {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
           <div className="bg-green-50 dark:bg-green-900/20 border border-green-100 dark:border-green-800/50 rounded-2xl p-4 text-center">
             <p className="text-2xl font-black text-green-600 dark:text-green-400">{stats.clientsAdded}</p>
             <p className="text-xs font-bold text-green-700 dark:text-green-500 mt-1">عميل تم إضافته</p>
@@ -182,6 +122,14 @@ function RestorePage() {
           <div className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl p-4 text-center">
             <p className="text-2xl font-black text-gray-500 dark:text-gray-400">{stats.productsSkipped}</p>
             <p className="text-xs font-bold text-gray-500 dark:text-gray-500 mt-1">منتج تم تخطيه</p>
+          </div>
+          <div className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl p-4 text-center">
+            <p className="text-2xl font-black text-gray-500 dark:text-gray-400">{stats.ledgerAdded}</p>
+            <p className="text-xs font-bold text-gray-500 dark:text-gray-500 mt-1">حركة دفتر تم إضافتها</p>
+          </div>
+          <div className="bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl p-4 text-center">
+            <p className="text-2xl font-black text-gray-500 dark:text-gray-400">{stats.ledgerSkipped}</p>
+            <p className="text-xs font-bold text-gray-500 dark:text-gray-500 mt-1">حركة دفتر تم تخطيها</p>
           </div>
         </div>
       )}

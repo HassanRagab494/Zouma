@@ -121,11 +121,11 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
                   }}
                   onBlur={() => {
                     setTimeout(() => {
-                      const newItems = [...orderForm.items];
-                      if (newItems[idx]) {
-                        newItems[idx].showDropdown = false;
-                        setOrderForm({ ...orderForm, items: newItems });
-                      }
+                      // آخر نسخة من الفورم، عشان خصم أو كمية اتغيروا في اللحظة دي مايرجعوش لورا
+                      setOrderForm((prev) => ({
+                        ...prev,
+                        items: prev.items.map((it, i) => (i === idx ? { ...it, showDropdown: false } : it)),
+                      }));
                     }, 200);
                   }}
                   onFocus={() => {

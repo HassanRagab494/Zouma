@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../firebaseConfig";
+import LedgerTotals, { formatAmount } from "../components/LedgerTotals";
 
 const emptyForm = { title: "", type: "expense", amount: "", note: "" };
 
@@ -34,6 +35,9 @@ export default function LedgerPage() {
   const [monthFilter, setMonthFilter] = useState(() => getMonthKey(new Date()));
   const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(true);
+  // kept in memory only, so leaving or refreshing the page hides the amounts again
+  const [amountsVisible, setAmountsVisible] = useState(false);
+  const [askingPassword, setAskingPassword] = useState(false);
 
   useEffect(() => {
     const q = query(collection(db, "ledger"), orderBy("createdAt", "desc"));
@@ -70,12 +74,19 @@ export default function LedgerPage() {
   };
 
   const startEdit = (entry) => {
+    // the edit form shows the amount, so it needs the password too
+    if (!amountsVisible) return setAskingPassword(true);
     setEditingId(entry.id);
     setForm({ title: entry.title || "", type: entry.type || "expense", amount: entry.amount || "", note: entry.note || "" });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const cancelEdit = () => { setEditingId(null); setForm(emptyForm); };
+
+  const hideAmounts = () => {
+    setAmountsVisible(false);
+    if (editingId) cancelEdit();
+  };
 
   const removeEntry = async (entry) => {
     if (!window.confirm(`حذف حركة "${entry.title}"؟`)) return;
@@ -95,11 +106,16 @@ export default function LedgerPage() {
         </select>
       </div>
     </div>
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-      <div className="bg-green-50 dark:bg-green-900/20 p-5 rounded-2xl border border-green-100 dark:border-green-800"><span className="text-sm font-bold text-green-700 dark:text-green-400">إجمالي الداخل</span><strong className="block text-2xl text-green-700 dark:text-green-300">{income.toLocaleString()} ج</strong></div>
-      <div className="bg-red-50 dark:bg-red-900/20 p-5 rounded-2xl border border-red-100 dark:border-red-800"><span className="text-sm font-bold text-red-700 dark:text-red-400">إجمالي الخارج</span><strong className="block text-2xl text-red-700 dark:text-red-300">{expenses.toLocaleString()} ج</strong></div>
-      <div className="bg-blue-50 dark:bg-blue-900/20 p-5 rounded-2xl border border-blue-100 dark:border-blue-800"><span className="text-sm font-bold text-blue-700 dark:text-blue-400">الرصيد</span><strong className="block text-2xl text-blue-700 dark:text-blue-300">{(income - expenses).toLocaleString()} ج</strong></div>
-    </div>
+    <LedgerTotals
+      income={income}
+      expenses={expenses}
+      visible={amountsVisible}
+      asking={askingPassword}
+      onAsk={() => setAskingPassword(true)}
+      onCancel={() => setAskingPassword(false)}
+      onUnlock={() => { setAmountsVisible(true); setAskingPassword(false); }}
+      onHide={hideAmounts}
+    />
     <form onSubmit={saveEntry} className="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-100 dark:border-gray-700 mb-6 grid grid-cols-1 md:grid-cols-5 gap-3">
       <input required placeholder="البند (مثال: بضاعة)" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="border-2 border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 rounded-xl p-3 font-bold" />
       <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="border-2 border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 rounded-xl p-3 font-bold"><option value="expense">مصروف / خارج</option><option value="income">دخل / داخل</option></select>
@@ -111,7 +127,7 @@ export default function LedgerPage() {
       </div>
     </form>
     <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-x-auto">
-      {loading ? <p className="p-8 text-center font-bold">جاري تحميل الدفتر...</p> : visibleEntries.length === 0 ? <p className="p-8 text-center font-bold text-gray-400">لا توجد حركات مطابقة للفلاتر</p> : <table className="w-full min-w-[760px] text-center"><thead className="bg-gray-50 dark:bg-gray-900/50"><tr><th className="p-4">البند</th><th>النوع</th><th>المبلغ</th><th>التاريخ والوقت</th><th>ملاحظات</th><th></th></tr></thead><tbody className="divide-y dark:divide-gray-700">{visibleEntries.map((entry) => <tr key={entry.id}><td className="p-4 font-black">{entry.title}</td><td className={entry.type === "income" ? "text-green-600 font-bold" : "text-red-600 font-bold"}>{entry.type === "income" ? "داخل" : "خارج"}</td><td className="font-black">{Number(entry.amount || 0).toLocaleString()} ج</td><td className="text-sm">{formatDate(entry.createdAt)}</td><td>{entry.note || "—"}</td><td>{entry.source === "order" ? <span className="text-xs text-gray-400 font-bold">تلقائي من الطلبات</span> : <div className="flex justify-center gap-3"><button onClick={() => startEdit(entry)} className="text-blue-600 font-bold">تعديل</button><button onClick={() => removeEntry(entry)} className="text-red-500 font-bold">حذف</button></div>}</td></tr>)}</tbody></table>}
+      {loading ? <p className="p-8 text-center font-bold">جاري تحميل الدفتر...</p> : visibleEntries.length === 0 ? <p className="p-8 text-center font-bold text-gray-400">لا توجد حركات مطابقة للفلاتر</p> : <table className="w-full min-w-[760px] text-center"><thead className="bg-gray-50 dark:bg-gray-900/50"><tr><th className="p-4">البند</th><th>النوع</th><th>المبلغ</th><th>التاريخ والوقت</th><th>ملاحظات</th><th></th></tr></thead><tbody className="divide-y dark:divide-gray-700">{visibleEntries.map((entry) => <tr key={entry.id}><td className="p-4 font-black">{entry.title}</td><td className={entry.type === "income" ? "text-green-600 font-bold" : "text-red-600 font-bold"}>{entry.type === "income" ? "داخل" : "خارج"}</td><td className="font-black">{formatAmount(Number(entry.amount || 0), amountsVisible)}</td><td className="text-sm">{formatDate(entry.createdAt)}</td><td>{entry.note || "—"}</td><td>{entry.source === "order" ? <span className="text-xs text-gray-400 font-bold">تلقائي من الطلبات</span> : <div className="flex justify-center gap-3"><button onClick={() => startEdit(entry)} className="text-blue-600 font-bold">تعديل</button><button onClick={() => removeEntry(entry)} className="text-red-500 font-bold">حذف</button></div>}</td></tr>)}</tbody></table>}
     </div>
   </div>;
 }

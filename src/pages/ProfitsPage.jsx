@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../firebaseConfig";
+import { createProductLookup, getOrderFinancials } from "../utils/orderAccounting";
 
 function ProfitsPage() {
   const [clients, setClients] = useState([]);
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [filterDate, setFilterDate] = useState("");
@@ -29,16 +31,33 @@ function ProfitsPage() {
     return () => unsubscribe();
   }, []);
 
-  const allOrders = clients.flatMap(c => (c.orders || []));
+  // المنتجات المحذوفة داخلة هنا عشان تكلفة الطلبات القديمة
+  useEffect(() => onSnapshot(
+    collection(db, "products"),
+    (snapshot) => setProducts(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))),
+    (err) => console.error(err)
+  ), []);
+
+  const allOrders = useMemo(() => {
+    const findProduct = createProductLookup(products);
+    return clients.flatMap((client) => (client.orders || []).map((order) => ({
+      ...order,
+      ...getOrderFinancials(order, findProduct),
+      clientName: client.name,
+    })));
+  }, [clients, products]);
   const filteredOrders = filterDate
     ? allOrders.filter(o => o.date === filterDate)
     : allOrders;
 
   // الحسابات
-  const totalRevenue = filteredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-  const totalCost = filteredOrders.reduce((sum, o) => sum + Number(o.cost || 0), 0);
-  const totalProfit = filteredOrders.reduce((sum, o) => sum + Number(o.profit || 0), 0);
-  const totalDiscount = filteredOrders.reduce((sum, o) => sum + Number(o.discount || 0), 0);
+  const totalRevenue = filteredOrders.reduce((sum, o) => sum + o.total, 0);
+  const totalCost = filteredOrders.reduce((sum, o) => sum + o.cost, 0);
+  const totalProfit = filteredOrders.reduce((sum, o) => sum + o.profit, 0);
+  const totalDiscount = filteredOrders.reduce((sum, o) => sum + o.discount, 0);
+
+  const estimatedCount = filteredOrders.filter((o) => o.estimated).length;
+  const incompleteCount = filteredOrders.filter((o) => o.costIncomplete).length;
 
   if (loading) return (
     <div className="flex flex-col justify-center items-center h-[calc(100vh-100px)] transition-colors duration-300">
@@ -124,6 +143,13 @@ function ProfitsPage() {
 
       </div>
 
+      {(estimatedCount > 0 || incompleteCount > 0) && (
+        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 mb-8 text-sm font-bold text-amber-800 dark:text-amber-400 space-y-1">
+          {estimatedCount > 0 && <p>≈ {estimatedCount} طلب قديم تكلفته محسوبة بسعر الجملة الحالي، لأن التكلفة ماكانتش بتتسجل وقت البيع.</p>}
+          {incompleteCount > 0 && <p>⚠️ {incompleteCount} طلب فيه أصناف مالهاش سعر جملة، فالمكسب الظاهر فيه أعلى من الحقيقي.</p>}
+        </div>
+      )}
+
       {/* ----------------- جدول الأوردرات والتفاصيل ----------------- */}
       <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300">
         <div className="p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center">
@@ -149,20 +175,19 @@ function ProfitsPage() {
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-sm">
               {filteredOrders.length > 0 ? (
                 filteredOrders.map((order, idx) => {
-                  const client = clients.find(c => (c.orders || []).includes(order));
                   const orderDetails = order.items ? order.items.map(i => i.name).join(" + ") : (order.name || "أوردر");
                   
                   return (
                     <tr key={idx} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                       <td className="px-4 py-4 font-sans text-xs text-gray-500 dark:text-gray-400">{order.date}</td>
-                      <td className="px-4 py-4 font-bold text-gray-800 dark:text-gray-200">{client?.name || <span className="text-gray-400 italic">عميل طياري</span>}</td>
+                      <td className="px-4 py-4 font-bold text-gray-800 dark:text-gray-200">{order.clientName || <span className="text-gray-400 italic">عميل طياري</span>}</td>
                       <td className="px-4 py-4 text-right text-gray-600 dark:text-gray-300 font-medium max-w-[200px] truncate" title={orderDetails}>
                           {orderDetails}
                       </td>
-                      <td className="px-4 py-4 text-orange-600 dark:text-orange-400 font-bold">{Number(order.cost || 0).toLocaleString()}</td>
-                      <td className="px-4 py-4 text-red-500 dark:text-red-400 font-bold">{Number(order.discount || 0).toLocaleString()}</td>
-                      <td className="px-4 py-4 text-blue-600 dark:text-blue-400 font-black">{Number(order.total || 0).toLocaleString()}</td>
-                      <td className="px-4 py-4 text-green-600 dark:text-green-400 font-black">{Number(order.profit || 0).toLocaleString()}</td>
+                      <td className="px-4 py-4 text-orange-600 dark:text-orange-400 font-bold">{order.costIncomplete ? "⚠️ " : order.estimated ? "≈ " : ""}{order.cost.toLocaleString()}</td>
+                      <td className="px-4 py-4 text-red-500 dark:text-red-400 font-bold">{order.discount.toLocaleString()}</td>
+                      <td className="px-4 py-4 text-blue-600 dark:text-blue-400 font-black">{order.total.toLocaleString()}</td>
+                      <td className="px-4 py-4 text-green-600 dark:text-green-400 font-black">{order.profit.toLocaleString()}</td>
                     </tr>
                   );
                 })

@@ -13,6 +13,7 @@ import {
 } from "chart.js";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../firebaseConfig";
+import { readLedgerForBackup } from "../services/backupService";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
@@ -78,10 +79,12 @@ function Dashboard() {
 
   const handleExport = async () => {
     try {
+      const ledger = await readLedgerForBackup(db);
       const exportData = {
         exportDate: new Date().toISOString(),
         clients,
         products,
+        ledger,
       };
       const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);

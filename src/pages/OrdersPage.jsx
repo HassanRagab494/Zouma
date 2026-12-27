@@ -1,9 +1,10 @@
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import {
-  collection, onSnapshot, addDoc, doc, getDoc, setDoc, deleteDoc,
-  query, orderBy, increment,
+  collection, onSnapshot, addDoc, doc, getDoc, setDoc,
+  query, orderBy,
 } from "firebase/firestore";
 import { db } from "../firebaseConfig";
+import { saveOrder as saveOrderToDb, removeOrder, changeOrderStatus } from "../services/orderService";
 
 import OrdersHeader   from "../components/orders/OrdersHeader";
 import ClientCard     from "../components/orders/ClientCard";
@@ -11,7 +12,8 @@ import ClientModal    from "../components/orders/ClientModal";
 import OrderModal     from "../components/orders/OrderModal";
 import NotesModal     from "../components/orders/NotesModal";
 
-const EMPTY_ORDER_FORM = {
+// دالة مش ثابت: كل أوردر جديد لازم يبدأ بأصناف فاضية وتاريخ النهاردة
+const createEmptyOrderForm = () => ({
   items: [{ productId: "", name: "", price: "", qty: 1, searchQuery: "", showDropdown: false }],
   discountPercentage: 0,
   paidAmount: 0,
@@ -19,7 +21,7 @@ const EMPTY_ORDER_FORM = {
   status: "NEW",
   date: new Date().toISOString().split("T")[0],
   notes: "",
-};
+});
 
 function OrdersPage() {
   const [clients, setClients]                 = useState([]);
@@ -37,7 +39,8 @@ function OrdersPage() {
   const [showOrderModal, setShowOrderModal]   = useState(false);
   const [modalOrder, setModalOrder]           = useState(null);
   const [currentClientId, setCurrentClientId] = useState(null);
-  const [orderForm, setOrderForm]             = useState(EMPTY_ORDER_FORM);
+  const [orderForm, setOrderForm]             = useState(createEmptyOrderForm);
+  const savingOrder = useRef(false);
 
   const [notesModal, setNotesModal]           = useState({ show: false, notes: "", clientName: "", orderDate: "" });
   const [successMessage, setSuccessMessage]   = useState("");
@@ -82,18 +85,6 @@ function OrdersPage() {
   /* helpers */
   const showSuccess = (msg) => { setSuccessMessage(msg); setTimeout(() => setSuccessMessage(""), 2000); };
 
-  const syncOrderLedger = async (clientId, orderIndex, order) => {
-    const entryId = `order_${clientId}_${orderIndex}`;
-    const paid = Number(order.paidAmount || 0);
-    if (paid > 0) {
-      await setDoc(doc(db, "ledger", entryId), {
-        title: "تحصيل طلبات", type: "income", amount: paid,
-        note: `دفعة من ${clients.find((item) => item.id === clientId)?.name || "عميل"}`,
-        source: "order", sourceId: entryId, createdAt: order.paidAt || new Date().toISOString(),
-      }, { merge: true });
-    } else await deleteDoc(doc(db, "ledger", entryId));
-  };
-
   const openWhatsApp = (phone) => {
     const clean = phone.replace(/\D/g, "");
     const formatted = clean.startsWith("0") ? "2" + clean : clean;
@@ -126,8 +117,10 @@ function OrdersPage() {
         const existingSnap = await getDoc(ref);
         const existing = existingSnap.exists() ? existingSnap.data() : {};
         const now = new Date().toISOString();
+        // الأوردرات مش جزء من الفورم، عشان نسخة قديمة منها ماتتكتبش فوق الجديدة
+        const { id: _id, orders: _orders, ...clientData } = clientForm;
         await setDoc(ref, {
-          ...clientForm,
+          ...clientData,
           updatedAt: now,
           version: Number(existing.version || 0) + 1,
           isDeleted: false,
@@ -177,147 +170,47 @@ function OrdersPage() {
   /* order actions */
   const openOrderModal = useCallback((clientId, order = null, orderIndex = null) => {
     setCurrentClientId(clientId);
-    setModalOrder(orderIndex !== null ? { ...order, index: orderIndex } : null);
+    setModalOrder(orderIndex !== null ? { order, index: orderIndex } : null);
     if (order) {
       const formattedItems = (order.items || [{ productId: "", name: "أوردر", price: order.total, qty: 1 }])
         .map((i) => ({ ...i, searchQuery: i.name || "", showDropdown: false }));
       setOrderForm({ ...order, paidAmount: order.paidAmount || 0, items: formattedItems, status: order.status || "NEW", date: order.date || new Date().toISOString().split("T")[0], notes: order.notes || "" });
     } else {
-      setOrderForm(EMPTY_ORDER_FORM);
+      setOrderForm(createEmptyOrderForm());
     }
     setShowOrderModal(true);
   }, []);
 
   const saveOrder = async () => {
+    // منع تسجيل الأوردر مرتين لو اتضغط على الحفظ أكتر من مرة
+    if (savingOrder.current) return;
+    savingOrder.current = true;
     try {
-      const clientRef  = doc(db, "clients", currentClientId);
-      const client     = clients.find((c) => c.id === currentClientId);
-      const subTotal   = orderForm.items.reduce((s, i) => s + (parseFloat(i.price) || 0), 0);
-      const finalTotal = (subTotal - subTotal * (parseFloat(orderForm.discountPercentage) / 100)).toFixed(2);
-      const cleanItems = orderForm.items.map(({ searchQuery, showDropdown, ...rest }) => rest);
-      const orderData  = { ...orderForm, items: cleanItems, total: finalTotal };
-      const updatedOrders = [...client.orders];
-
-      if (!modalOrder) {
-        for (const item of cleanItems) {
-          if (item.productId && item.qty) {
-            const productRef = doc(db, "products", item.productId);
-            const existingProductSnap = await getDoc(productRef);
-            const existingProduct = existingProductSnap.exists() ? existingProductSnap.data() : {};
-            const now = new Date().toISOString();
-            await setDoc(productRef, {
-              stock: increment(-item.qty),
-              updatedAt: now,
-              version: Number(existingProduct.version || 0) + 1,
-              isDeleted: false,
-              deletedAt: null,
-              isSynced: true,
-              lastSyncedAt: now,
-            }, { merge: true });
-          }
-        }
-        updatedOrders.push(orderData);
-      } else {
-        updatedOrders[modalOrder.index] = orderData;
-      }
-
-      const existingClientSnap = await getDoc(clientRef);
-      const existingClient = existingClientSnap.exists() ? existingClientSnap.data() : {};
-      const now = new Date().toISOString();
-      await setDoc(clientRef, {
-        orders: updatedOrders,
-        updatedAt: now,
-        version: Number(existingClient.version || 0) + 1,
-        isDeleted: false,
-        deletedAt: null,
-        isSynced: true,
-        lastSyncedAt: now,
-      }, { merge: true });
-      await syncOrderLedger(currentClientId, modalOrder ? modalOrder.index : updatedOrders.length - 1, orderData);
+      await saveOrderToDb(db, {
+        clientId: currentClientId,
+        form: orderForm,
+        products: availableProducts,
+        editing: modalOrder,
+      });
       setShowOrderModal(false);
     } catch (err) { alert(err.message); }
+    finally { savingOrder.current = false; }
   };
 
   const deleteOrder = async (clientId, orderIndex) => {
     if (!window.confirm("حذف الفاتورة؟ (سيتم إرجاع البضاعة للمخزون تلقائياً إذا لم يتم تسليمها)")) return;
     try {
-      const clientRef   = doc(db, "clients", clientId);
-      const client      = clients.find((c) => c.id === clientId);
-      const orderToDelete = client.orders[orderIndex];
-      if (orderToDelete.status !== "DELIVERED") {
-        for (const item of orderToDelete.items) {
-          if (item.productId && item.qty) {
-            const productRef = doc(db, "products", item.productId);
-            const existingProductSnap = await getDoc(productRef);
-            const existingProduct = existingProductSnap.exists() ? existingProductSnap.data() : {};
-            const now = new Date().toISOString();
-            await setDoc(productRef, {
-              stock: increment(item.qty),
-              updatedAt: now,
-              version: Number(existingProduct.version || 0) + 1,
-              isDeleted: false,
-              deletedAt: null,
-              isSynced: true,
-              lastSyncedAt: now,
-            }, { merge: true });
-          }
-        }
-      }
-      const existingClientSnap = await getDoc(clientRef);
-      const existingClient = existingClientSnap.exists() ? existingClientSnap.data() : {};
-      const now = new Date().toISOString();
-      await setDoc(clientRef, {
-        orders: client.orders.filter((_, i) => i !== orderIndex),
-        updatedAt: now,
-        version: Number(existingClient.version || 0) + 1,
-        isDeleted: false,
-        deletedAt: null,
-        isSynced: true,
-        lastSyncedAt: now,
-      }, { merge: true });
-      await deleteDoc(doc(db, "ledger", `order_${clientId}_${orderIndex}`));
-    } catch (err) { alert("خطأ في حذف الفاتورة"); }
+      const order = clients.find((c) => c.id === clientId).orders[orderIndex];
+      await removeOrder(db, { clientId, order, index: orderIndex });
+    } catch (err) { alert("خطأ في حذف الفاتورة: " + err.message); }
   };
 
   const updateStatusQuickly = async (clientId, orderIndex, newStatus) => {
     try {
-      const client = clients.find((c) => c.id === clientId);
-      const updated = [...client.orders];
-      const order = updated[orderIndex];
-      const wasDelivered = order.status === "DELIVERED";
-      const becomingDelivered = newStatus === "DELIVERED";
-
-      updated[orderIndex] = { ...order, status: newStatus };
-
-      if (becomingDelivered && !wasDelivered) {
-        updated[orderIndex]._originalPaidAmount = order.paidAmount;
-        updated[orderIndex].paidAmount = order.total;
-      }
-
-      if (wasDelivered && !becomingDelivered) {
-        const originalPaid = order._originalPaidAmount !== undefined
-          ? order._originalPaidAmount
-          : order.paidAmount;
-        updated[orderIndex].paidAmount = originalPaid;
-        delete updated[orderIndex]._originalPaidAmount;
-      }
-
-      const clientRef = doc(db, "clients", clientId);
-      const existingClientSnap = await getDoc(clientRef);
-      const existingClient = existingClientSnap.exists() ? existingClientSnap.data() : {};
-      const now = new Date().toISOString();
-      await setDoc(clientRef, {
-        orders: updated,
-        updatedAt: now,
-        version: Number(existingClient.version || 0) + 1,
-        isDeleted: false,
-        deletedAt: null,
-        isSynced: true,
-        lastSyncedAt: now,
-      }, { merge: true });
-      await syncOrderLedger(clientId, orderIndex, updated[orderIndex]);
+      const order = clients.find((c) => c.id === clientId).orders[orderIndex];
+      await changeOrderStatus(db, { clientId, order, index: orderIndex, status: newStatus });
       showSuccess("تم تحديث حالة الأوردر");
-    } catch { alert("خطأ في التحديث"); }
+    } catch (err) { alert("خطأ في التحديث: " + err.message); }
   };
 
   /* processed clients */
