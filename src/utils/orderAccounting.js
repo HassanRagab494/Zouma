@@ -107,12 +107,13 @@ export const legacyLedgerId = (clientId, index) => `order_${clientId}_${index}`;
 
 // كل أوردر بياخد ledgerId ثابت بدل الاعتماد على ترتيبه. الأوردرات القديمة
 // بتاخد نفس المفتاح اللي حركتها متسجلة بيه حالياً، فمفيش حاجة بتتنقل في الدفتر.
-export function withLedgerIds(clientId, orders = [], createId) {
+// المفتاح لازم يطلع هو هو على الموقع والبرنامج، عشان الدمج بينهم يعرف إن ده نفس الأوردر.
+export function withLedgerIds(clientId, orders = []) {
   const used = new Set(orders.map((o) => o.ledgerId).filter(Boolean));
   return orders.map((order, index) => {
     if (order.ledgerId) return order;
     let ledgerId = legacyLedgerId(clientId, index);
-    if (used.has(ledgerId)) ledgerId = `order_${clientId}_${createId()}`;
+    while (used.has(ledgerId)) ledgerId += "_2";
     used.add(ledgerId);
     return { ...order, ledgerId };
   });
