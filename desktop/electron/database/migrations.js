@@ -128,6 +128,12 @@ function runMigrations(database) {
     )
   `);
 
+  // base: the record as last synced, before the queued change. uploading: the copy last sent.
+  const queueColumns = database.prepare("PRAGMA table_info(sync_queue)").all().map((column) => column.name);
+  ["base", "uploading"].forEach((columnName) => {
+    if (!queueColumns.includes(columnName)) database.exec(`ALTER TABLE sync_queue ADD COLUMN ${columnName} TEXT`);
+  });
+
   database.exec(`
     CREATE INDEX IF NOT EXISTS idx_sync_queue_status_created_at
     ON sync_queue (status, created_at)

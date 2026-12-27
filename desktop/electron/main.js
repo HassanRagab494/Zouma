@@ -140,6 +140,12 @@ function registerDatabaseIpcHandlers() {
     if (removed > 0) notifyLocalDatabaseChanged(tableName);
     return removed;
   });
+  ipcMain.handle("local-db:begin-upload", (_event, queueId, base, uploading) => localDatabase.beginUpload(queueId, base, uploading));
+  ipcMain.handle("local-db:complete-upload", (_event, queueId, uploadedVersion, result) => {
+    const changedTables = localDatabase.completeUpload(queueId, uploadedVersion, result);
+    changedTables.forEach(notifyLocalDatabaseChanged);
+    return changedTables.length > 0;
+  });
   ipcMain.handle("local-db:complete-queue-item", (_event, item) => {
     const completed = localDatabase.completeQueueItem(item);
     if (completed) notifyLocalDatabaseChanged(item.tableName);

@@ -107,12 +107,13 @@ export const legacyLedgerId = (clientId, index) => `order_${clientId}_${index}`;
 
 // كل أوردر بياخد ledgerId ثابت بدل الاعتماد على ترتيبه. الأوردرات القديمة
 // بتاخد نفس المفتاح اللي حركتها متسجلة بيه حالياً، فمفيش حاجة بتتنقل في الدفتر.
-export function withLedgerIds(clientId, orders = [], createId) {
+// المفتاح لازم يطلع هو هو على الموقع والبرنامج، عشان الدمج بينهم يعرف إن ده نفس الأوردر.
+export function withLedgerIds(clientId, orders = []) {
   const used = new Set(orders.map((o) => o.ledgerId).filter(Boolean));
   return orders.map((order, index) => {
     if (order.ledgerId) return order;
     let ledgerId = legacyLedgerId(clientId, index);
-    if (used.has(ledgerId)) ledgerId = `order_${clientId}_${createId()}`;
+    while (used.has(ledgerId)) ledgerId += "_2";
     used.add(ledgerId);
     return { ...order, ledgerId };
   });
@@ -128,4 +129,18 @@ export function findOrderIndex(orders, order, index) {
   const wanted = key(order);
   if (orders[index] && key(orders[index]) === wanted) return index;
   return orders.findIndex((o) => key(o) === wanted);
+}
+
+// حركة الدفتر المطابقة للأوردر، أو null لو مفيش مبلغ مدفوع
+export function ledgerEntryForOrder(order, clientName, existing, now) {
+  const paid = order ? toNumber(order.paidAmount) : 0;
+  if (paid <= 0) return null;
+  // تاريخ التحصيل بيفضل زي ما هو طول ما المبلغ ماتغيرش، عشان مايتنقلش لشهر تاني
+  const keepDate = existing?.createdAt && toNumber(existing.amount) === paid;
+  return {
+    title: "تحصيل طلبات", type: "income", amount: paid,
+    note: `دفعة من ${clientName || "عميل"}`,
+    source: "order", sourceId: order.ledgerId,
+    createdAt: keepDate ? existing.createdAt : now,
+  };
 }

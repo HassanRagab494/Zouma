@@ -22,7 +22,7 @@ async function changeOrders(db, clientId, change) {
     if (!clientSnap.exists()) throw new Error("العميل غير موجود");
     const client = clientSnap.data();
     const createId = () => doc(collection(db, "ledger")).id;
-    const orders = withLedgerIds(clientId, client.orders, createId);
+    const orders = withLedgerIds(clientId, client.orders);
 
     const { orders: nextOrders, ledgerId, order, stockChanges = new Map() } = change(orders, createId);
 

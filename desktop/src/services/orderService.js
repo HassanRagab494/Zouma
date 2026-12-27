@@ -1,7 +1,8 @@
 import { repositories } from "../repositories";
 import { commitLocal } from "./localTransaction";
 import {
-  buildOrderAccounting, createProductLookup, findOrderIndex, getStockChanges, toNumber, withLedgerIds,
+  buildOrderAccounting, createProductLookup, findOrderIndex, getStockChanges, ledgerEntryForOrder,
+  toNumber, withLedgerIds,
 } from "../utils/orderAccounting";
 
 // نفس قواعد orderService بتاعة الموقع، بس على قاعدة بيانات الجهاز:
@@ -14,27 +15,16 @@ const createId = () => window.crypto.randomUUID();
 
 function ledgerOperation(existing, ledgerId, order, clientName, now) {
   const active = existing && !existing.isDeleted ? existing : null;
-  const paid = order ? toNumber(order.paidAmount) : 0;
   const expectedVersion = existing ? existing.version : null;
+  const entry = ledgerEntryForOrder(order, clientName, active, now);
 
-  if (paid <= 0) {
-    return active ? { type: "delete", tableName: "ledger", id: ledgerId, expectedVersion } : null;
-  }
-
-  // تاريخ التحصيل بيفضل زي ما هو طول ما المبلغ ماتغيرش، عشان مايتنقلش لشهر تاني
-  const keepDate = active?.createdAt && toNumber(active.amount) === paid;
+  if (!entry) return active ? { type: "delete", tableName: "ledger", id: ledgerId, expectedVersion } : null;
   return {
     type: existing ? "update" : "insert",
     tableName: "ledger",
     id: ledgerId,
     expectedVersion,
-    data: {
-      title: "تحصيل طلبات", type: "income", amount: paid,
-      note: `دفعة من ${clientName || "عميل"}`,
-      source: "order", sourceId: ledgerId,
-      createdAt: keepDate ? active.createdAt : now,
-      isDeleted: false, deletedAt: null,
-    },
+    data: { ...entry, isDeleted: false, deletedAt: null },
   };
 }
 
@@ -42,7 +32,7 @@ async function changeOrders(clientId, change) {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const client = await repositories.customers.getById(clientId);
     if (!client || client.isDeleted) throw new Error("العميل غير موجود");
-    const orders = withLedgerIds(clientId, client.orders, createId);
+    const orders = withLedgerIds(clientId, client.orders);
 
     const { orders: nextOrders, ledgerId, order, stockChanges = new Map() } = change(orders);
 

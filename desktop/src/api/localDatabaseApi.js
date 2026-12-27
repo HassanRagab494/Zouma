@@ -45,6 +45,14 @@ export const localDatabaseApi = {
     return getLocalDatabaseBridge().removeMissingRemote(tableName, remoteIds);
   },
 
+  beginUpload(queueId, base, uploading) {
+    return getLocalDatabaseBridge().beginUpload(queueId, base, uploading);
+  },
+
+  completeUpload(queueId, uploadedVersion, result) {
+    return getLocalDatabaseBridge().completeUpload(queueId, uploadedVersion, result);
+  },
+
   completeQueueItem(item) {
     return getLocalDatabaseBridge().completeQueueItem(item);
   },

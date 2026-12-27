@@ -3,6 +3,7 @@ import { localDatabaseApi } from "../api/localDatabaseApi";
 import { db } from "../firebaseConfig";
 import { COLLECTION_NAMES, getFirebaseCollectionName, listenToFirebaseCollection } from "../repositories/firebaseCollectionRepository";
 import { connectivityService } from "./connectivityService";
+import { MERGED_TABLES, uploadMerged } from "./mergeUpload";
 
 const SYNC_INTERVAL_MS = 15000;
 const SYNC_TABLES = Object.keys(COLLECTION_NAMES);
@@ -75,24 +76,38 @@ class SyncService {
     this.processing = true;
 
     try {
-      const pendingItems = await localDatabaseApi.getPendingQueue(50);
+      let refresh;
+      do {
+        refresh = false;
+        const pendingItems = await localDatabaseApi.getPendingQueue(50);
 
-      for (const item of pendingItems) {
-        try {
-          if (await this.isStaleQueueItem(item)) {
-            await localDatabaseApi.markQueueProcessed(item.id);
-            console.info("[sync] skipped stale queue item", item.id);
-            continue;
+        for (const item of pendingItems) {
+          try {
+            if (MERGED_TABLES.includes(item.tableName)) {
+              const { hadConflicts } = await uploadMerged(item, this.deviceId || await localDatabaseApi.getDeviceId());
+              // حل التعارض ممكن يكون قفل حركات دفتر من القايمة دي، فلازم نقراها من جديد
+              if (hadConflicts) {
+                refresh = true;
+                break;
+              }
+              continue;
+            }
+
+            if (await this.isStaleQueueItem(item)) {
+              await localDatabaseApi.markQueueProcessed(item.id);
+              console.info("[sync] skipped stale queue item", item.id);
+              continue;
+            }
+
+            await this.uploadQueueItem(item);
+            await localDatabaseApi.completeQueueItem(item);
+            console.info("[sync] processed queue item", item.id);
+          } catch (error) {
+            console.error("[sync] queue item failed", item.id, error);
+            await localDatabaseApi.markQueueFailed(item.id, error.message || String(error));
           }
-
-          await this.uploadQueueItem(item);
-          await localDatabaseApi.completeQueueItem(item);
-          console.info("[sync] processed queue item", item.id);
-        } catch (error) {
-          console.error("[sync] queue item failed", item.id, error);
-          await localDatabaseApi.markQueueFailed(item.id, error.message || String(error));
         }
-      }
+      } while (refresh);
     } finally {
       this.processing = false;
     }

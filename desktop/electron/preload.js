@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
     upsertRemote: (tableName, record) => ipcRenderer.invoke("local-db:upsert-remote", tableName, record),
     applyBatch: (operations) => ipcRenderer.invoke("local-db:apply-batch", operations),
     removeMissingRemote: (tableName, remoteIds) => ipcRenderer.invoke("local-db:remove-missing-remote", tableName, remoteIds),
+    beginUpload: (queueId, base, uploading) => ipcRenderer.invoke("local-db:begin-upload", queueId, base, uploading),
+    completeUpload: (queueId, uploadedVersion, result) => ipcRenderer.invoke("local-db:complete-upload", queueId, uploadedVersion, result),
     completeQueueItem: (item) => ipcRenderer.invoke("local-db:complete-queue-item", item),
     getPendingQueue: (limit) => ipcRenderer.invoke("local-db:get-pending-queue", limit),
     getTableSyncState: (tableName) => ipcRenderer.invoke("local-db:get-table-sync-state", tableName),

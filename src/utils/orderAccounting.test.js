@@ -41,9 +41,9 @@ test("فرق المخزون بين القديم والجديد", () => {
 });
 
 test("مفتاح الدفتر ثابت ومابيتكررش", () => {
-  const stamped = withLedgerIds("c", [{ n: 1 }, { n: 2 }], () => "x");
+  const stamped = withLedgerIds("c", [{ n: 1 }, { n: 2 }]);
   expect(stamped.map((o) => o.ledgerId)).toEqual(["order_c_0", "order_c_1"]);
-  expect(withLedgerIds("c", [stamped[1], { n: 3 }], () => "x").map((o) => o.ledgerId)).toEqual(["order_c_1", "order_c_x"]);
+  expect(withLedgerIds("c", [stamped[1], { n: 3 }]).map((o) => o.ledgerId)).toEqual(["order_c_1", "order_c_1_2"]);
 });
 
 test("الأوردر بيتلاقى بعد ما ترتيبه يتغير", () => {

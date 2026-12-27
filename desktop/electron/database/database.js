@@ -17,6 +17,9 @@ const ALLOWED_TABLES = new Set([
   "ledger",
 ]);
 
+// Uploaded by merging with the server copy (see src/services/mergeUpload.js)
+const MERGED_TABLES = new Set(["customers", "products"]);
+
 class Database {
   constructor({ app, logger = console } = {}) {
     if (!app) {
@@ -91,6 +94,7 @@ class Database {
     return this.execute(tableName, "insert", () => {
       const deviceId = this.getDeviceId();
       const id = this.resolveId(record);
+      const existing = this.getById(tableName, id);
       const now = new Date().toISOString();
       const normalizedRecord = this.normalizeRecord(record, {
         id,
@@ -119,7 +123,7 @@ class Database {
         );
 
       if (options.queue !== false && !options.isRemote) {
-        this.enqueue(tableName, id, "insert", normalizedRecord);
+        this.enqueue(tableName, id, "insert", normalizedRecord, existing);
       }
 
       return this.getById(tableName, id);
@@ -164,7 +168,7 @@ class Database {
         );
 
       if (options.queue !== false && !options.isRemote) {
-        this.enqueue(tableName, id, "update", updatedRecord);
+        this.enqueue(tableName, id, "update", updatedRecord, existing);
       }
 
       return this.getById(tableName, id);
@@ -208,7 +212,7 @@ class Database {
         );
 
       if (options.queue !== false && !options.isRemote) {
-        this.enqueue(tableName, id, "delete", deletedRecord);
+        this.enqueue(tableName, id, "delete", deletedRecord, existing);
       }
 
       return { deleted: true };
@@ -254,7 +258,7 @@ class Database {
         );
 
       if (options.queue !== false && !options.isRemote) {
-        this.enqueue(tableName, id, "restore", restoredRecord);
+        this.enqueue(tableName, id, "restore", restoredRecord, existing);
       }
 
       return this.getById(tableName, id);
@@ -315,6 +319,13 @@ class Database {
       return this.upsertRemoteLedger(record);
     }
 
+    // A local change waiting to upload is merged with the server copy during the upload.
+    // Without one, the server copy is the truth whatever the clocks say.
+    if (MERGED_TABLES.has(tableName)) {
+      if (this.getPendingItem(tableName, record.id)) return this.getById(tableName, record.id);
+      return this.insert(tableName, record, { queue: false, isRemote: true, isSynced: true });
+    }
+
     const existing = record?.id ? this.getById(tableName, record.id) : null;
 
     if (existing && !this.shouldAcceptRemote(existing, record)) {
@@ -334,7 +345,7 @@ class Database {
     this.ensureInitialized();
     return this.connection
       .prepare(
-        `SELECT id, table_name AS tableName, document_id AS documentId, operation, payload, status,
+        `SELECT id, table_name AS tableName, document_id AS documentId, operation, payload, base, uploading, status,
                 created_at AS createdAt, retry_count AS retryCount, last_error AS lastError,
                 processed_at AS processedAt
          FROM sync_queue
@@ -343,7 +354,10 @@ class Database {
          LIMIT ?`
       )
       .all(limit)
-      .map((item) => ({ ...item, payload: item.payload ? JSON.parse(item.payload) : null }));
+      .map((item) => {
+        const parse = (value) => (value ? JSON.parse(value) : null);
+        return { ...item, payload: parse(item.payload), base: parse(item.base), uploading: parse(item.uploading) };
+      });
   }
 
   getTableSyncState(tableName) {
@@ -363,6 +377,47 @@ class Database {
         lastSyncedAt: syncRow?.lastSyncedAt || null,
       };
     });
+  }
+
+  beginUpload(queueId, base, uploading) {
+    this.ensureInitialized();
+    this.connection
+      .prepare("UPDATE sync_queue SET base = ?, uploading = ? WHERE id = ?")
+      .run(base ? this.serializeRecord(base) : null, this.serializeRecord(uploading), queueId);
+  }
+
+  // Stores the merged record after its upload and returns the changed tables. If the record
+  // changed again meanwhile, that change stays queued on top of what was just uploaded.
+  completeUpload(queueId, uploadedVersion, { record, ledger = [] }) {
+    this.ensureInitialized();
+    return this.connection.transaction(() => {
+      const item = this.connection
+        .prepare("SELECT table_name AS tableName, payload, uploading FROM sync_queue WHERE id = ?")
+        .get(queueId);
+      const current = JSON.parse(item.payload);
+      const uploaded = JSON.parse(item.uploading);
+      const remote = { queue: false, isRemote: true, isSynced: true };
+
+      if (current.version === uploadedVersion) {
+        this.insert(item.tableName, record, remote);
+        this.markQueueProcessed(queueId);
+      } else {
+        this.connection
+          .prepare("UPDATE sync_queue SET base = uploading, uploading = NULL WHERE id = ?")
+          .run(queueId);
+      }
+
+      const orderIn = (data, id) => JSON.stringify((data.orders || []).find((order) => order.ledgerId === id));
+      ledger.forEach(({ id, entry }) => {
+        // the order was edited here again after the upload, so its own ledger change is newer
+        if (orderIn(current, id) !== orderIn(uploaded, id)) return;
+        const pending = this.getPendingItem("ledger", id);
+        if (pending) this.markQueueProcessed(pending.id);
+        if (entry) this.insert("ledger", { ...entry, id }, remote);
+        else if (this.getById("ledger", id)) this.delete("ledger", id, remote);
+      });
+      return ledger.length > 0 ? [item.tableName, "ledger"] : [item.tableName];
+    }).immediate();
   }
 
   // Closes an uploaded queue item, unless the record changed again during the upload:
@@ -483,19 +538,9 @@ class Database {
     };
   }
 
-  enqueue(tableName, documentId, operation, payload) {
+  enqueue(tableName, documentId, operation, payload, previous) {
     this.ensureInitialized();
-    const existing = this.connection
-      .prepare(
-        `SELECT id, operation
-         FROM sync_queue
-         WHERE table_name = ?
-           AND document_id = ?
-           AND status IN ('pending', 'failed')
-         ORDER BY created_at DESC
-         LIMIT 1`
-      )
-      .get(tableName, documentId);
+    const existing = this.getPendingItem(tableName, documentId);
 
     if (existing) {
       const nextOperation = existing.operation === "insert" && operation !== "delete" ? "insert" : operation;
@@ -515,10 +560,25 @@ class Database {
     this.connection
       .prepare(
         `INSERT INTO sync_queue
-         (id, table_name, document_id, operation, payload, status, created_at, retry_count)
-         VALUES (?, ?, ?, ?, ?, 'pending', ?, 0)`
+         (id, table_name, document_id, operation, payload, base, status, created_at, retry_count)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, 0)`
       )
-      .run(queueId, tableName, documentId, operation, this.serializeRecord(payload), new Date().toISOString());
+      .run(queueId, tableName, documentId, operation, this.serializeRecord(payload),
+        previous && previous.isSynced ? this.serializeRecord(previous) : null, new Date().toISOString());
+  }
+
+  getPendingItem(tableName, documentId) {
+    return this.connection
+      .prepare(
+        `SELECT id, operation
+         FROM sync_queue
+         WHERE table_name = ?
+           AND document_id = ?
+           AND status IN ('pending', 'failed')
+         ORDER BY created_at DESC
+         LIMIT 1`
+      )
+      .get(tableName, documentId);
   }
 
   shouldAcceptRemote(localRecord, remoteRecord = {}) {

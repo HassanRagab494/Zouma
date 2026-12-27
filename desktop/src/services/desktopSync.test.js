@@ -1,5 +1,5 @@
 /* eslint-disable testing-library/no-node-access */
-import { deleteDoc, onSnapshot, setDoc } from "firebase/firestore";
+import { deleteDoc, getDoc, onSnapshot, runTransaction, setDoc } from "firebase/firestore";
 import { repositories } from "../repositories";
 import { saveOrder, removeOrder, changeOrderStatus } from "./orderService";
 import { addProduct, addStockToProduct } from "./productService";
@@ -20,9 +20,21 @@ jest.mock("firebase/firestore", () => ({
   setDoc: jest.fn(),
   deleteDoc: jest.fn(),
   onSnapshot: jest.fn(),
+  getDoc: jest.fn(),
+  runTransaction: jest.fn(),
 }));
 
 let database;
+let cloud; // Firestore وهمي في الذاكرة
+const key = (ref) => `${ref.name}/${ref.id}`;
+const read = (ref) => {
+  const data = cloud.get(key(ref));
+  return { ref, exists: () => data !== undefined, data: () => (data ? JSON.parse(JSON.stringify(data)) : undefined) };
+};
+const write = (ref, data, options) => cloud.set(key(ref), { ...(options?.merge ? cloud.get(key(ref)) : {}), ...data });
+const cloudDoc = (name, id) => cloud.get(`${name}/${id}`);
+const editCloud = (name, id, changes, updatedAt = new Date().toISOString()) =>
+  write({ name, id }, { ...changes, updatedAt, version: (cloudDoc(name, id)?.version || 0) + 1 }, { merge: true });
 let folder;
 
 beforeEach(() => {
@@ -30,7 +42,7 @@ beforeEach(() => {
   database = new Database({ app: { getPath: () => folder }, logger: { info() {}, error() {}, log() {} } });
   database.initialize();
   const names = ["getAll", "getById", "insert", "update", "delete", "restore", "upsertRemote", "applyBatch",
-    "removeMissingRemote", "completeQueueItem", "getPendingQueue", "getTableSyncState", "markQueueProcessed",
+    "removeMissingRemote", "completeQueueItem", "beginUpload", "completeUpload", "getPendingQueue", "getTableSyncState", "markQueueProcessed",
     "markQueueFailed", "markSynced", "getDeviceId"];
   const bridge = { onChanged: () => () => {} };
   names.forEach((name) => {
@@ -45,8 +57,24 @@ beforeEach(() => {
     Object.defineProperty(window, "crypto", { configurable: true, value: require("crypto").webcrypto });
   }
   jest.spyOn(console, "info").mockImplementation(() => {});
-  setDoc.mockResolvedValue();
-  deleteDoc.mockResolvedValue();
+  cloud = new Map();
+  setDoc.mockImplementation(async (...args) => write(...args));
+  deleteDoc.mockImplementation(async (ref) => { cloud.delete(key(ref)); });
+  getDoc.mockImplementation(async (ref) => read(ref));
+  runTransaction.mockImplementation(async (_db, run) => {
+    const writes = [];
+    const result = await run({
+      get: async (ref) => {
+        if (writes.length) throw new Error("reads must come before writes");
+        return read(ref);
+      },
+      set: (...args) => writes.push(() => write(...args)),
+      update: (ref, data) => writes.push(() => write(ref, data, { merge: true })),
+      delete: (ref) => writes.push(() => cloud.delete(key(ref))),
+    });
+    writes.forEach((apply) => apply());
+    return result;
+  });
   onSnapshot.mockReturnValue(() => {});
 });
 
@@ -184,7 +212,12 @@ test("a change made while the previous one is uploading is uploaded too", async 
   await seed();
   await flush();
   let finishUpload;
-  setDoc.mockImplementationOnce(() => new Promise((resolve) => { finishUpload = resolve; }));
+  const realTransaction = runTransaction.getMockImplementation();
+  runTransaction.mockImplementationOnce(async (...args) => {
+    const result = await realTransaction(...args);
+    await new Promise((resolve) => { finishUpload = resolve; });
+    return result;
+  });
   await repositories.products.update("p1", { stock: 9 });
   const uploading = syncService.processQueue();
   while (!finishUpload) await new Promise((resolve) => setTimeout(resolve, 1));
@@ -193,7 +226,7 @@ test("a change made while the previous one is uploading is uploaded too", async 
   await uploading;
   expect(database.getPendingQueue()).toHaveLength(1);
   await flush();
-  expect(setDoc.mock.calls.at(-1)[1].stock).toBe(8);
+  expect(cloudDoc("products", "p1").stock).toBe(8);
   expect(database.getPendingQueue()).toEqual([]);
 });
 
@@ -209,4 +242,131 @@ test("backup restores a deleted client with its ledger, and skips what exists", 
   expect((await client()).orders).toHaveLength(1);
   expect((await ledger()).map((e) => [e.id, e.amount])).toEqual([[ledgerId, 50]]);
   expect(await restoreBackup(backup)).toMatchObject({ clientsAdded: 0, ledgerAdded: 0, failed: 0 });
+});
+
+describe("the same client changed on the website while this device was offline", () => {
+  const LATER = "2099-01-01T00:00:00.000Z";
+  const EARLIER = "2000-01-01T00:00:00.000Z";
+  const order = async (index = 0) => (await client()).orders[index];
+  const saveHere = async (index, ...args) => saveOrder({
+    clientId: "c1", form: form(...args), products: await products(),
+    editing: index === null ? null : { order: await order(index), index },
+  });
+  const webOrder = (ledgerId, qty, paidAmount) => ({
+    ...form(qty, paidAmount), items: [{ productId: "p1", name: "شاحن", qty, price: 100 * qty }], total: `${100 * qty}.00`, ledgerId,
+  });
+  const goOffline = () => jest.spyOn(syncService, "processQueue").mockResolvedValue();
+  const goOnline = async () => { syncService.processQueue.mockRestore(); await syncService.processQueue(); };
+
+  // عميل عليه أوردر واحد (2 قطعة، مدفوع 50) متزامن على الناحيتين، والمخزون 8
+  beforeEach(async () => {
+    await seed();
+    await saveHere(null, 2, 50);
+    await flush();
+    expect(cloudDoc("products", "p1").stock).toBe(8);
+    goOffline();
+  });
+
+  test("orders added on both sides are all kept and both sales leave the stock", async () => {
+    await saveHere(null, 1, 10);
+    editCloud("clients", "c1", { phone: "011", orders: [...cloudDoc("clients", "c1").orders, webOrder("web1", 3, 0)] });
+    editCloud("products", "p1", { stock: 5 });
+    await goOnline();
+    for (const saved of [cloudDoc("clients", "c1"), await client()]) {
+      expect(saved.orders.map((o) => o.items[0].qty).sort()).toEqual([1, 2, 3]);
+      expect(saved.phone).toBe("011");
+    }
+    expect(cloudDoc("products", "p1").stock).toBe(4);
+    expect(await stock()).toBe(4);
+    expect(database.getPendingQueue()).toEqual([]);
+  });
+
+  test("a website change that arrives before the upload does not drop the local order", async () => {
+    await saveHere(null, 1, 10);
+    editCloud("clients", "c1", { orders: [...cloudDoc("clients", "c1").orders, webOrder("web1", 3, 0)] }, LATER);
+    database.upsertRemote("customers", { id: "c1", ...cloudDoc("clients", "c1") });
+    await goOnline();
+    expect(cloudDoc("clients", "c1").orders).toHaveLength(3);
+  });
+
+  test("deleting one order here keeps the one added there", async () => {
+    await removeOrder({ clientId: "c1", order: await order(), index: 0 });
+    editCloud("clients", "c1", { orders: [...cloudDoc("clients", "c1").orders, webOrder("web1", 3, 0)] });
+    await goOnline();
+    expect(cloudDoc("clients", "c1").orders.map((o) => o.ledgerId)).toEqual(["web1"]);
+  });
+
+  test.each([
+    ["the website edit is newer", LATER, 5, 90, 5],
+    ["the local edit is newer", EARLIER, 3, 70, 7],
+  ])("same order edited on both sides, %s: order, stock and ledger agree", async (_name, when, qty, paid, left) => {
+    const { ledgerId } = await order();
+    await saveHere(0, 3, 70);
+    editCloud("clients", "c1", { orders: [webOrder(ledgerId, 5, 90)] }, when);
+    editCloud("products", "p1", { stock: 5 });
+    editCloud("ledger", ledgerId, { amount: 90 });
+    await goOnline();
+    expect(cloudDoc("clients", "c1").orders).toHaveLength(1);
+    expect(cloudDoc("clients", "c1").orders[0].items[0].qty).toBe(qty);
+    expect(cloudDoc("ledger", ledgerId).amount).toBe(paid);
+    expect((await repositories.ledger.getById(ledgerId)).amount).toBe(paid);
+    expect(cloudDoc("products", "p1").stock).toBe(left);
+  });
+
+  test("an order deleted there but edited here survives with the right stock and ledger", async () => {
+    const { ledgerId } = await order();
+    await saveHere(0, 3, 70);
+    editCloud("clients", "c1", { orders: [] }, LATER);
+    editCloud("products", "p1", { stock: 10 });
+    cloud.delete(`ledger/${ledgerId}`);
+    await goOnline();
+    expect(cloudDoc("clients", "c1").orders).toHaveLength(1);
+    expect(cloudDoc("products", "p1").stock).toBe(7);
+    expect(cloudDoc("ledger", ledgerId).amount).toBe(70);
+  });
+
+  test("a client deleted there but given an order here is kept", async () => {
+    await saveHere(null, 1, 0);
+    editCloud("clients", "c1", { isDeleted: true, deletedAt: LATER }, LATER);
+    await goOnline();
+    expect(cloudDoc("clients", "c1")).toMatchObject({ isDeleted: false, deletedAt: null });
+  });
+
+  test("a client deleted here with no change there stays deleted", async () => {
+    await repositories.customers.delete("c1");
+    await goOnline();
+    expect(cloudDoc("clients", "c1").isDeleted).toBe(true);
+  });
+
+  test("closing the app right after an upload does not count the sale twice", async () => {
+    await saveHere(null, 1, 0);
+    jest.spyOn(window.electronAPI.localDatabase, "completeUpload").mockRejectedValue(new Error("closed"));
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    await goOnline();
+    expect(cloudDoc("products", "p1").stock).toBe(7);
+    window.electronAPI.localDatabase.completeUpload.mockRestore();
+    goOffline();
+    await saveHere(null, 2, 0);
+    await goOnline();
+    expect(cloudDoc("products", "p1").stock).toBe(5);
+    expect(cloudDoc("clients", "c1").orders).toHaveLength(3);
+    expect(database.getPendingQueue()).toEqual([]);
+  });
+
+  test("an order saved during an upload is added on top of the merge", async () => {
+    await saveHere(null, 1, 0);
+    editCloud("clients", "c1", { orders: [...cloudDoc("clients", "c1").orders, webOrder("web1", 3, 0)] });
+    editCloud("products", "p1", { stock: 5 });
+    const realTransaction = runTransaction.getMockImplementation();
+    runTransaction.mockImplementationOnce(async (...args) => {
+      const result = await realTransaction(...args);
+      await saveHere(null, 2, 0);
+      return result;
+    });
+    await goOnline();
+    await syncService.processQueue();
+    expect(cloudDoc("clients", "c1").orders).toHaveLength(4);
+    expect(cloudDoc("products", "p1").stock).toBe(2);
+    expect(await stock()).toBe(2);
+  });
 });
