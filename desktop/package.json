@@ -53,8 +53,7 @@
     "build": "react-scripts build",
     "test": "react-scripts test",
     "electron": "electron .",
-    "dist": "electron-builder --win --publish never",
-    "release": "electron-builder --win --publish always"
+    "dist": "electron-builder --win --publish never"
   },
   "eslintConfig": {
     "root": true,

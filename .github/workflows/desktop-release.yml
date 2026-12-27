@@ -40,11 +40,20 @@ jobs:
       # every release needs a higher version, or installed apps will not see it
       - run: npm version "0.2.${{ github.run_number }}" --no-git-tag-version
       - name: Build installer
-        if: github.ref != 'refs/heads/main'
         run: npm run dist
-      - name: Build installer and publish release
+      - name: Check the files the auto-update needs
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test -f "dist/Zouma-Setup-$version.exe"
+          test -f "dist/Zouma-Setup-$version.exe.blockmap"
+          grep -q "url: Zouma-Setup-$version.exe" dist/latest.yml
+      # gh keeps the release as a draft until every file is uploaded, so apps never see half of it
+      - name: Publish release
         if: github.ref == 'refs/heads/main'
-        run: npm run release
+        run: |
+          version=$(node -p "require('./package.json').version")
+          gh release create "v$version" --target "$GITHUB_SHA" --title "Zouma $version" --latest \
+            "dist/Zouma-Setup-$version.exe" "dist/Zouma-Setup-$version.exe.blockmap" dist/latest.yml
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
