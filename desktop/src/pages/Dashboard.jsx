@@ -15,6 +15,10 @@ import { repositories } from "../repositories";
 import { useLocalDatabaseChange } from "../hooks/useLocalDatabaseChange";
 import { localDate } from "../utils/localDate";
 import { getOrderEvents } from "../utils/profitReport";
+import { summarizeToday } from "../utils/todaySummary";
+import { useToday } from "../hooks/useToday";
+import TodayCards from "../components/TodayCards";
+import { notifyError } from "../components/Feedback";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
@@ -69,7 +73,7 @@ function Dashboard() {
       setExportSuccess(true);
       setTimeout(() => setExportSuccess(false), 3000);
     } catch (err) {
-      alert("حدث خطأ أثناء التصدير");
+      notifyError("حدث خطأ أثناء التصدير");
     }
   };
 
@@ -126,6 +130,9 @@ function Dashboard() {
     };
   }, [clients, products]);
 
+  const today = useToday();
+  const todaySummary = useMemo(() => summarizeToday(clients.flatMap((c) => c.orders || []), today), [clients, today]);
+
   const months = ["يناير","فبراير","مارس","إبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 
   const salesData = {
@@ -163,8 +170,8 @@ function Dashboard() {
       },
     },
     plugins: {
-      legend: { display: true, position: "top", align: "end", labels: { color: "#9ca3af", font: { family: "Cairo, sans-serif", weight: "bold" } } },
-      tooltip: { rtl: true, titleFont: { family: "Cairo" }, bodyFont: { family: "Cairo" }, backgroundColor: "rgba(0,0,0,0.8)" },
+      legend: { display: true, position: "top", align: "end", labels: { color: "#9ca3af", font: { family: "Cairo Variable, sans-serif", weight: "bold" } } },
+      tooltip: { rtl: true, titleFont: { family: "Cairo Variable" }, bodyFont: { family: "Cairo Variable" }, backgroundColor: "rgba(0,0,0,0.8)" },
     },
   };
 
@@ -222,7 +229,9 @@ function Dashboard() {
         </button>
       </div>
 
-      {/* الكروت */}
+      <TodayCards summary={todaySummary} />
+
+      <h3 className="mb-3 text-lg font-black text-gray-800 dark:text-white">الإجمالي من البداية</h3>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
 
         {/* المبيعات */}
@@ -257,7 +266,7 @@ function Dashboard() {
         <div className="xl:col-span-3 bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 border-r-4 border-r-orange-500 hover:-translate-y-1 transition-all duration-300">
           <h5 className="text-gray-500 dark:text-gray-400 font-bold text-xs uppercase tracking-wider mb-2">قيمة المخزون الحالية</h5>
           <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{stats.totalInventoryValue.toLocaleString()} <span className="text-sm text-orange-400/70">ج</span></p>
-          <p className="text-[10px] text-gray-400 dark:text-gray-500 font-bold mt-1">سعر الجملة × الكمية</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500 font-bold mt-1">سعر الجملة × الكمية</p>
         </div>
 
       </div>
@@ -296,12 +305,12 @@ function Dashboard() {
                       </div>
                       <div>
                         <p className="font-bold text-gray-800 dark:text-gray-100 text-sm">{c.name}</p>
-                        <p className="text-[10px] text-gray-400 dark:text-gray-500 font-sans mt-0.5">{c.phone}</p>
+                        <p className="text-xs text-gray-400 dark:text-gray-500 font-sans mt-0.5">{c.phone}</p>
                       </div>
                     </div>
                     <div className="text-left">
                       <p className="text-sm font-black text-green-600 dark:text-green-400">{c.totalSpent.toLocaleString()} ج</p>
-                      <p className="text-[9px] text-gray-400 dark:text-gray-500 font-bold uppercase tracking-wider">مسحوبات</p>
+                      <p className="text-xs text-gray-400 dark:text-gray-500 font-bold uppercase tracking-wider">مسحوبات</p>
                     </div>
                   </li>
                 ))

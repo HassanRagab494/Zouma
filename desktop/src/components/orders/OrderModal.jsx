@@ -51,7 +51,14 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
 
   const handleDownloadImage = async () => {
     if (invoiceRef.current) {
-      const canvas = await html2canvas(invoiceRef.current);
+      // html2canvas بيقيس مكان الكلام بصورة مؤقتة، و Tailwind بيخلي الصور block فالكلام بينزل عن مكانه
+      document.body.classList.add("capturing-invoice");
+      let canvas;
+      try {
+        canvas = await html2canvas(invoiceRef.current, { scale: 2, backgroundColor: "#ffffff" });
+      } finally {
+        document.body.classList.remove("capturing-invoice");
+      }
       const link = document.createElement("a");
       link.download = `Invoice_Zouma_${currentClientId}.png`;
       link.href = canvas.toDataURL();
@@ -98,13 +105,13 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
 
         {/* حالة الأوردر */}
         <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-2xl border border-gray-100 dark:border-gray-700 text-center">
-          <label className="text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-3 block uppercase tracking-widest">تحديد حالة الأوردر الحالية</label>
+          <label className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-3 block uppercase tracking-widest">تحديد حالة الأوردر الحالية</label>
           <div className="grid grid-cols-4 gap-2">
             {Object.entries(ORDER_STATUSES).map(([key, info]) => (
               <button
                 key={key}
                 onClick={() => setOrderForm({ ...orderForm, status: key })}
-                className={`p-2.5 rounded-xl text-[11px] font-black transition-all border-2 ${
+                className={`p-2.5 rounded-xl text-xs font-black transition-all border-2 ${
                   orderForm.status === key
                     ? `${info.color} text-white border-transparent shadow-md scale-105`
                     : "bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-gray-300 dark:hover:bg-gray-600"
@@ -222,7 +229,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
                         >
                           <span>{p.name}</span>
                           <div className="flex gap-2 items-center">
-                            <span className="text-gray-400 dark:text-gray-500 text-[10px] bg-gray-100 dark:bg-gray-900 px-1.5 py-0.5 rounded">متاح: {p.stock}</span>
+                            <span className="text-gray-400 dark:text-gray-500 text-xs bg-gray-100 dark:bg-gray-900 px-1.5 py-0.5 rounded">متاح: {p.stock}</span>
                             <span className="text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-1.5 py-0.5 rounded">{p.sellingPrice}ج</span>
                           </div>
                         </li>
@@ -305,7 +312,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
 
             <div className="w-full flex gap-3 mt-1">
               <div className="flex-1 bg-gray-50 dark:bg-gray-900/50 p-2 rounded-xl border border-gray-100 dark:border-gray-700">
-                <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 block text-right pr-1 mb-1">نسبة الخصم اليدوي %</label>
+                <label className="text-xs font-bold text-gray-400 dark:text-gray-500 block text-right pr-1 mb-1">نسبة الخصم اليدوي %</label>
                 <input
                   type="number"
                   className="w-full border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 p-2 rounded-lg text-center font-bold outline-none focus:border-blue-500 text-gray-800 dark:text-white"
@@ -314,7 +321,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
                 />
               </div>
               <div className="flex-1 bg-green-50 dark:bg-green-900/10 p-2 rounded-xl border border-green-100 dark:border-green-900/30">
-                <label className="text-[10px] font-bold text-green-600 dark:text-green-500 block text-right pr-1 mb-1">إجمالي المدفوع من العميل (كاش)</label>
+                <label className="text-xs font-bold text-green-600 dark:text-green-500 block text-right pr-1 mb-1">إجمالي المدفوع من العميل (كاش)</label>
                 <input
                   type="number"
                   className="w-full border-2 border-green-200 dark:border-green-800/50 bg-white dark:bg-gray-800 p-2 rounded-lg text-center font-black text-green-600 dark:text-green-400 outline-none focus:border-green-500"
@@ -342,7 +349,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
 
         {/* الملاحظات */}
         <div className="bg-blue-50 dark:bg-blue-900/10 p-4 rounded-2xl border border-blue-200 dark:border-blue-800/50">
-          <label className="text-[10px] font-bold text-blue-600 dark:text-blue-400 block text-right pr-1 mb-2">📝 ملحوظات العميل (اختياري)</label>
+          <label className="text-xs font-bold text-blue-600 dark:text-blue-400 block text-right pr-1 mb-2">📝 ملحوظات العميل (اختياري)</label>
           <textarea
             className="w-full border-2 border-blue-200 dark:border-blue-800/50 bg-white dark:bg-gray-800 p-3 rounded-lg text-right font-medium text-gray-800 dark:text-gray-200 outline-none focus:border-blue-400 transition-colors resize-none"
             rows="3"

@@ -2,29 +2,31 @@ import React from "react";
 import { ORDER_STATUSES } from "../../constants/orderStatuses";
 
 const OrderRow = ({ order, originalIndex, client, onEditOrder, onDeleteOrder, onUpdateStatus, onShowNotes, onReturnOrder, onSendInvoice }) => {
-  const statusInfo = ORDER_STATUSES[order.status || "NEW"];
+  const status = order.status || "NEW";
+  const statusInfo = ORDER_STATUSES[status];
   const total = parseFloat(order.total || 0);
   const paid = parseFloat(order.paidAmount || 0);
   const remaining = (total - paid).toFixed(2);
   const returns = order.returns || [];
   const returnedTotal = returns.reduce((sum, r) => sum + (parseFloat(r.total) || 0), 0);
   const hasItems = (order.items || []).length > 0;
+  const itemsText = hasItems
+    ? order.items.map((i) => `${i.name} (x${i.qty || 1})`).join(" + ")
+    : returns.length > 0 ? "رجع بالكامل" : "أوردر";
   const hasNotes = order.notes && order.notes.trim() !== "";
 
   return (
     <tr className="hover:bg-blue-50/50 dark:hover:bg-gray-700/50 transition-colors">
-      <td data-label="التاريخ" className="max-md:col-span-2 px-5 py-4 text-xs text-gray-500 dark:text-gray-400 font-sans tracking-wide">{order.date}</td>
-      <td data-label="الأصناف" className="max-md:order-1 px-5 py-4 text-xs max-md:text-sm text-gray-700 dark:text-gray-300 font-bold max-w-[200px] truncate">
-        {hasItems
-          ? order.items.map((i) => `${i.name} (x${i.qty || 1})`).filter(Boolean).join(" + ")
-          : returns.length > 0 ? "رجع بالكامل" : "أوردر"}
+      <td data-label="التاريخ" className="max-md:col-span-2 px-2 py-4 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{order.date}</td>
+      <td data-label="الأصناف" className="max-md:order-1 px-2 py-4 text-sm text-gray-700 dark:text-gray-300 font-bold md:w-full md:max-w-0 md:min-w-[130px] truncate" title={itemsText}>
+        {itemsText}
         {returns.length > 0 && (
-          <span className="block mt-1 text-[10px] font-black text-orange-600 dark:text-orange-400">↩ مرتجع: {returnedTotal.toLocaleString()} ج</span>
+          <span className="block mt-1 text-xs font-black text-orange-600 dark:text-orange-400">↩ مرتجع: {returnedTotal.toLocaleString()} ج</span>
         )}
       </td>
 
       {/* الملاحظات */}
-      <td data-label="ملاحظات" className="max-md:col-span-2 px-5 py-4 text-center">
+      <td data-label="ملاحظات" className="max-md:col-span-1 px-2 py-4 text-center">
         {hasNotes ? (
           <button
             onClick={() => onShowNotes({ notes: order.notes, clientName: client.name, orderDate: order.date })}
@@ -40,52 +42,45 @@ const OrderRow = ({ order, originalIndex, client, onEditOrder, onDeleteOrder, on
         )}
       </td>
 
-      <td data-label="الحالة" className={`max-md:col-span-2 px-5 py-4 text-[11px] font-black ${statusInfo.text}`}>{statusInfo.label}</td>
 
-      {/* تغيير سريع للحالة */}
-      <td data-label="تغيير سريع" className="max-md:order-3 px-5 py-4">
-        <div className="flex justify-center gap-1.5 bg-gray-100 dark:bg-gray-900 p-1 rounded-lg w-fit max-md:w-full mx-auto border dark:border-gray-700">
+      <td data-label="الحالة" className="max-md:col-span-3 px-2 py-4">
+        <select
+          aria-label="حالة الأوردر"
+          value={status}
+          onChange={(e) => onUpdateStatus(client.id, originalIndex, e.target.value)}
+          className={`w-32 max-md:w-full px-2 py-2 rounded-lg text-sm font-bold cursor-pointer ${statusInfo.select}`}
+        >
           {Object.entries(ORDER_STATUSES).map(([key, info]) => (
-            <button
-              key={key}
-              onClick={() => onUpdateStatus(client.id, originalIndex, key)}
-              className={`max-md:flex-1 px-2.5 max-md:px-1 py-1 max-md:py-2.5 rounded-md text-[9px] max-md:text-[11px] font-black transition-all ${
-                order.status === key
-                  ? `${info.color} text-white shadow-sm scale-105`
-                  : "text-gray-400 dark:text-gray-500 hover:bg-white dark:hover:bg-gray-800"
-              }`}
-            >
-              {info.label}
-            </button>
+            <option key={key} value={key} className="bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100">{info.label}</option>
           ))}
-        </div>
+        </select>
       </td>
 
-      <td data-label="الإجمالي" className="max-md:order-2 max-md:col-span-2 px-5 py-4 text-center font-black text-gray-800 dark:text-gray-200">{Number(order.total).toLocaleString()} ج</td>
-      <td data-label="المدفوع" className="max-md:order-2 max-md:col-span-2 px-5 py-4 text-center font-black text-green-600 dark:text-green-400">{Number(order.paidAmount || 0).toLocaleString()} ج</td>
-      <td data-label="المتبقي" className={`max-md:order-2 max-md:col-span-2 px-5 py-4 text-center font-black ${parseFloat(remaining) > 0 ? "text-red-500 dark:text-red-400" : "text-gray-400 dark:text-gray-500"}`}>
+      <td data-label="الإجمالي" className="max-md:order-2 max-md:col-span-2 px-2 py-4 text-center whitespace-nowrap font-black text-gray-800 dark:text-gray-200">{Number(order.total).toLocaleString()} ج</td>
+      <td data-label="المدفوع" className="max-md:order-2 max-md:col-span-2 px-2 py-4 text-center whitespace-nowrap font-black text-green-600 dark:text-green-400">{Number(order.paidAmount || 0).toLocaleString()} ج</td>
+      <td data-label="المتبقي" className={`max-md:order-2 max-md:col-span-2 px-2 py-4 text-center whitespace-nowrap font-black ${parseFloat(remaining) > 0 ? "text-red-500 dark:text-red-400" : "text-gray-400 dark:text-gray-500"}`}>
         {Number(remaining).toLocaleString()} ج
       </td>
 
-      <td className="max-md:order-4 px-5 py-4 text-center">
+      <td className="max-md:order-4 px-2 py-4 text-center">
         <div className="flex max-md:flex-wrap justify-center gap-2">
           <button
             onClick={() => onEditOrder(client.id, order, originalIndex)}
-            className="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 max-md:flex-1 px-3 py-1.5 max-md:py-2.5 rounded-lg text-xs font-bold transition-colors"
+            className="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 max-md:flex-1 px-2.5 py-1.5 max-md:py-2.5 rounded-lg text-xs font-bold transition-colors"
           >
-            تعديل / عرض
+            تعديل
           </button>
           {(hasItems || returns.length > 0) && (
             <button
               onClick={() => onReturnOrder(client, order, originalIndex)}
-              className="bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 hover:bg-orange-100 dark:hover:bg-orange-900/40 max-md:flex-1 px-3 py-1.5 max-md:py-2.5 rounded-lg text-xs font-bold transition-colors"
+              className="bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 hover:bg-orange-100 dark:hover:bg-orange-900/40 max-md:flex-1 px-2.5 py-1.5 max-md:py-2.5 rounded-lg text-xs font-bold transition-colors"
             >
               مرتجع
             </button>
           )}
           <button
             onClick={() => onSendInvoice(client, order)}
-            className="bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40 max-md:flex-1 px-3 py-1.5 max-md:py-2.5 rounded-lg text-xs font-bold transition-colors"
+            className="bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40 max-md:flex-1 px-2.5 py-1.5 max-md:py-2.5 rounded-lg text-xs font-bold transition-colors"
             title="إرسال الفاتورة على واتساب"
           >
             واتساب

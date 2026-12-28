@@ -12,6 +12,7 @@ import ClientModal    from "../components/orders/ClientModal";
 import OrderModal     from "../components/orders/OrderModal";
 import NotesModal     from "../components/orders/NotesModal";
 import ReturnModal    from "../components/orders/ReturnModal";
+import { confirmAction, notify, notifyError } from "../components/Feedback";
 
 // دالة مش ثابت: كل أوردر جديد لازم يبدأ بأصناف فاضية وتاريخ النهاردة
 const createEmptyOrderForm = () => ({
@@ -45,7 +46,6 @@ function OrdersPage() {
 
   const [returning, setReturning]             = useState(null); // { client, order, index }
   const [notesModal, setNotesModal]           = useState({ show: false, notes: "", clientName: "", orderDate: "" });
-  const [successMessage, setSuccessMessage]   = useState("");
   const [copiedPhone, setCopiedPhone]         = useState(null);
 
   /* realtime listeners */
@@ -57,10 +57,9 @@ function OrdersPage() {
   useEffect(() => listenToProducts(setAvailableProducts), []);
 
   /* helpers */
-  const showSuccess = (msg) => { setSuccessMessage(msg); setTimeout(() => setSuccessMessage(""), 2000); };
 
   const openWhatsApp = (phone, text) => {
-    if (!whatsAppNumber(phone)) return alert("العميل ده مالوش رقم تليفون مسجل.");
+    if (!whatsAppNumber(phone)) return notifyError("العميل ده مالوش رقم تليفون مسجل.");
     return window.open(whatsAppUrl(phone, text), "_blank", "noopener,noreferrer");
   };
 
@@ -119,11 +118,11 @@ function OrdersPage() {
         setShowClientModal(false);
         openOrderModal(ref.id);
       }
-    } catch (err) { alert(err.message); }
+    } catch (err) { notifyError(err.message); }
   };
 
   const deleteClient = async (clientId, clientName) => {
-    if (!window.confirm(`هل أنت متأكد من حذف العميل "${clientName}"؟`)) return;
+    if (!(await confirmAction({ title: `حذف العميل "${clientName}"؟`, text: "العميل وكل أوردراته هيختفوا من السيستم." }))) return;
     try {
       const ref = doc(db, "clients", clientId);
       const existingSnap = await getDoc(ref);
@@ -137,7 +136,7 @@ function OrdersPage() {
         isSynced: true,
         lastSyncedAt: deletedAt,
       }, { merge: true });
-    } catch (err) { alert("خطأ في الحذف"); }
+    } catch (err) { notifyError("خطأ في الحذف"); }
   };
 
   /* order actions */
@@ -166,38 +165,40 @@ function OrdersPage() {
         editing: modalOrder,
       });
       setShowOrderModal(false);
-    } catch (err) { alert(err.message); }
+      notify("الأوردر اتحفظ");
+    } catch (err) { notifyError(err.message); }
     finally { savingOrder.current = false; }
   };
 
   const deleteOrder = async (clientId, orderIndex) => {
-    if (!window.confirm("حذف الفاتورة؟ (سيتم إرجاع البضاعة للمخزون تلقائياً إذا لم يتم تسليمها)")) return;
+    if (!(await confirmAction({ title: "حذف الفاتورة؟", text: "البضاعة هترجع للمخزون لوحدها لو الأوردر لسه ماتسلمش." }))) return;
     try {
       const order = clients.find((c) => c.id === clientId).orders[orderIndex];
       await removeOrder(db, { clientId, order, index: orderIndex });
-    } catch (err) { alert("خطأ في حذف الفاتورة: " + err.message); }
+      notify("الفاتورة اتحذفت");
+    } catch (err) { notifyError("خطأ في حذف الفاتورة: " + err.message); }
   };
 
   const saveReturn = async ({ lines, refund }) => {
     const { client, order, index } = returning;
     await returnOrderItems(db, { clientId: client.id, order, index, lines, refund, products: availableProducts });
     setReturning(null);
-    showSuccess("المرتجع اتسجل");
+    notify("المرتجع اتسجل");
   };
 
   const cancelReturn = async (returnId) => {
     const { client, order, index } = returning;
     await cancelOrderReturn(db, { clientId: client.id, order, index, returnId });
     setReturning(null);
-    showSuccess("المرتجع اتلغى");
+    notify("المرتجع اتلغى");
   };
 
   const updateStatusQuickly = async (clientId, orderIndex, newStatus) => {
     try {
       const order = clients.find((c) => c.id === clientId).orders[orderIndex];
       await changeOrderStatus(db, { clientId, order, index: orderIndex, status: newStatus });
-      showSuccess("تم تحديث حالة الأوردر");
-    } catch (err) { alert("خطأ في التحديث: " + err.message); }
+      notify("تم تحديث حالة الأوردر");
+    } catch (err) { notifyError("خطأ في التحديث: " + err.message); }
   };
 
   /* processed clients */
@@ -209,7 +210,7 @@ function OrdersPage() {
         (c.clientCode && c.clientCode.includes(searchTerm))
     );
     if (statusFilter !== "ALL")
-      filtered = filtered.filter((c) => c.orders?.some((o) => o.status === statusFilter));
+      filtered = filtered.filter((c) => c.orders?.some((o) => (o.status || "NEW") === statusFilter));
 
     const now = new Date();
     const startOfMonth   = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -248,12 +249,6 @@ function OrdersPage() {
         onNewClient={openNewClientModal}
       />
 
-      {successMessage && (
-        <div className="bg-green-500/10 border border-green-500/20 text-green-600 dark:text-green-400 p-3 rounded-xl mb-6 text-center font-bold animate-pulse">
-          {successMessage}
-        </div>
-      )}
-
       {/* كروت العملاء */}
       <div className="grid gap-6">
         {processedClients.length === 0 ? (
@@ -265,6 +260,7 @@ function OrdersPage() {
             <ClientCard
               key={client.id}
               client={client}
+              statusFilter={statusFilter}
               copiedPhone={copiedPhone}
               onCopyPhone={copyToClipboard}
               onOpenWhatsApp={openWhatsApp}

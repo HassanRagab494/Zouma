@@ -9,7 +9,7 @@ export default function MonthlyProfits({ months, visible, onPick }) {
       <h3 className="p-4 md:p-6 text-lg font-black text-gray-800 dark:text-white border-b border-gray-100 dark:border-gray-700">الأرباح شهر بشهر</h3>
       <div className="overflow-x-auto max-h-80 custom-scrollbar">
         <table className="mobile-cards min-w-full text-center whitespace-nowrap text-sm font-bold">
-          <thead className="bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400 text-[11px] sticky top-0">
+          <thead className="bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400 text-xs sticky top-0">
             <tr>{["الشهر", "المبيعات", "المرتجعات", "تكلفة البضاعة", "ربح المبيعات", "المصاريف", "الصافي"].map((title) => <th key={title} className="px-4 py-3">{title}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-gray-700 dark:text-gray-200">

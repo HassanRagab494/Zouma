@@ -1,5 +1,5 @@
 // App.js
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -10,6 +10,9 @@ import {
 
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
+import BottomNav from "./components/BottomNav";
+import Feedback from "./components/Feedback";
+import { useCollapsedMenu } from "./hooks/useCollapsedMenu";
 
 import ClientsPage from "./pages/ClientsPage";
 import ProfitsPage from "./pages/ProfitsPage";
@@ -26,20 +29,21 @@ import Login from "./pages/Login";
 function LayoutWrapper({ children }) {
   const location = useLocation();
   const hideLayout = location.pathname === "/login";
-
-  // القائمة على الموبايل بس، على الكمبيوتر ظاهرة دايماً
-  const [menuOpen, setMenuOpen] = useState(false);
-  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const [menuCollapsed, toggleMenu] = useCollapsedMenu();
 
   return (
     <div className="flex min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
-      {!hideLayout && <Sidebar open={menuOpen} onClose={closeMenu} />}
+      {!hideLayout && <Sidebar collapsed={menuCollapsed} />}
       <div
-        className={`flex-grow min-w-0 ${hideLayout ? "" : "md:ml-[220px]"}`}
+        className={`flex-grow min-w-0 transition-[margin] duration-200 motion-reduce:transition-none ${
+          hideLayout ? "" : `max-md:pb-[calc(60px+env(safe-area-inset-bottom))] ${menuCollapsed ? "md:mr-[70px]" : "md:mr-[220px]"}`
+        }`}
       >
-        {!hideLayout && <Navbar menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((open) => !open)} />}
+        {!hideLayout && <Navbar menuCollapsed={menuCollapsed} onToggleMenu={toggleMenu} />}
         <div className="md:p-4">{children}</div>
       </div>
+      {!hideLayout && <BottomNav />}
+      <Feedback />
     </div>
   );
 }

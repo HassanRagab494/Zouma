@@ -161,7 +161,7 @@ function ProfitsPage() {
         
         <div className="overflow-x-auto custom-scrollbar">
           <table className="min-w-full text-center whitespace-nowrap">
-            <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 text-[11px] uppercase tracking-wider">
+            <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider">
               <tr>
                 <th className="px-4 py-4 font-bold">تاريخ العملية</th>
                 <th className="px-4 py-4 font-bold">اسم العميل</th>
