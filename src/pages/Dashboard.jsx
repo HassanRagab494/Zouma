@@ -14,6 +14,7 @@ import {
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../firebaseConfig";
 import { readLedgerForBackup } from "../services/backupService";
+import { localDate } from "../utils/localDate";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
@@ -90,7 +91,7 @@ function Dashboard() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `zouma-backup-${new Date().toISOString().split("T")[0]}.json`;
+      a.download = `zouma-backup-${localDate()}.json`;
       a.click();
       URL.revokeObjectURL(url);
       const now = new Date();

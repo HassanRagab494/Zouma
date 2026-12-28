@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { collection, doc, setDoc, getDoc, onSnapshot, orderBy, query } from "firebase/firestore";
+import { doc, setDoc, getDoc } from "firebase/firestore";
 import { db } from "../firebaseConfig";
+import { listenToClients, newestFirst } from "../services/liveData";
 import { FaWhatsapp, FaPhone } from "react-icons/fa";
 
 function ClientsPage() {
@@ -13,41 +14,15 @@ function ClientsPage() {
   // جديد: استماع لحظي (onSnapshot) بدل القراءة لمرة واحدة (getDocs).
   // كمان بنستبعد أي عميل isDeleted:true عشان اللي بيتحذف من الديسكتوب
   // يختفي هنا فورًا من غير Refresh.
-  useEffect(() => {
-    const q = query(collection(db, "clients"), orderBy("createdAt", "desc"));
-
-    const unsubscribe = onSnapshot(
-      q,
-      (querySnapshot) => {
-        try {
-          let clientsList = querySnapshot.docs
-            .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))
-            .filter((item) => !item.isDeleted);
-
-          // الترتيب حسب إجمالي المشتريات (الأعلى فوق)
-          clientsList.sort((a, b) => {
-            const totalA = (a.orders || []).reduce((sum, o) => sum + Number(o.total || 0), 0);
-            const totalB = (b.orders || []).reduce((sum, o) => sum + Number(o.total || 0), 0);
-            return totalB - totalA;
-          });
-
-          setClients(clientsList);
-        } catch (err) {
-          console.error(err);
-          setError(err.message);
-        } finally {
-          setLoading(false);
-        }
-      },
-      (err) => {
-        console.error(err);
-        setError(err.message);
-        setLoading(false);
-      }
-    );
-
-    return () => unsubscribe();
-  }, []);
+  useEffect(() => listenToClients((list) => {
+    const totalOf = (client) => (client.orders || []).reduce((sum, o) => sum + Number(o.total || 0), 0);
+    // الترتيب حسب إجمالي المشتريات (الأعلى فوق)
+    setClients(newestFirst(list).sort((a, b) => totalOf(b) - totalOf(a)));
+    setLoading(false);
+  }, (err) => {
+    setError(err.message);
+    setLoading(false);
+  }), []);
 
   // جديد: حذف "ناعم" (Soft Delete) بدل الحذف النهائي، بنفس طريقة الديسكتوب
   // بالظبط. العميل هيختفي فورًا من الويب والديسكتوب مع بعض، ومش هيرجع

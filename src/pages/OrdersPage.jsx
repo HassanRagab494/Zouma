@@ -1,10 +1,9 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import {
-  collection, onSnapshot, addDoc, doc, getDoc, setDoc,
-  query, orderBy,
-} from "firebase/firestore";
+import { collection, addDoc, doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "../firebaseConfig";
+import { listenToClients, listenToProducts, newestFirst } from "../services/liveData";
 import { saveOrder as saveOrderToDb, removeOrder, changeOrderStatus } from "../services/orderService";
+import { localDate } from "../utils/localDate";
 
 import OrdersHeader   from "../components/orders/OrdersHeader";
 import ClientCard     from "../components/orders/ClientCard";
@@ -19,7 +18,7 @@ const createEmptyOrderForm = () => ({
   paidAmount: 0,
   total: 0,
   status: "NEW",
-  date: new Date().toISOString().split("T")[0],
+  date: localDate(),
   notes: "",
 });
 
@@ -47,40 +46,12 @@ function OrdersPage() {
   const [copiedPhone, setCopiedPhone]         = useState(null);
 
   /* realtime listeners */
-  useEffect(() => {
-    setLoading(true);
-    const q = query(collection(db, "clients"), orderBy("createdAt", "desc"));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const list = snapshot.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((item) => !item.isDeleted);
-        setClients(list);
-        setLoading(false);
-      },
-      (err) => {
-        console.error(err);
-        setLoading(false);
-      }
-    );
-    return () => unsubscribe();
-  }, []);
+  useEffect(() => listenToClients((list) => {
+    setClients(newestFirst(list));
+    setLoading(false);
+  }, () => setLoading(false)), []);
 
-  useEffect(() => {
-    const q = query(collection(db, "products"));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const list = snapshot.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((item) => !item.isDeleted);
-        setAvailableProducts(list);
-      },
-      (err) => console.error(err)
-    );
-    return () => unsubscribe();
-  }, []);
+  useEffect(() => listenToProducts(setAvailableProducts), []);
 
   /* helpers */
   const showSuccess = (msg) => { setSuccessMessage(msg); setTimeout(() => setSuccessMessage(""), 2000); };
@@ -174,7 +145,7 @@ function OrdersPage() {
     if (order) {
       const formattedItems = (order.items || [{ productId: "", name: "أوردر", price: order.total, qty: 1 }])
         .map((i) => ({ ...i, searchQuery: i.name || "", showDropdown: false }));
-      setOrderForm({ ...order, paidAmount: order.paidAmount || 0, items: formattedItems, status: order.status || "NEW", date: order.date || new Date().toISOString().split("T")[0], notes: order.notes || "" });
+      setOrderForm({ ...order, paidAmount: order.paidAmount || 0, items: formattedItems, status: order.status || "NEW", date: order.date || localDate(), notes: order.notes || "" });
     } else {
       setOrderForm(createEmptyOrderForm());
     }

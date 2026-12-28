@@ -1,8 +1,8 @@
 import { repositories } from "../repositories";
 import { commitLocal } from "./localTransaction";
 import {
-  buildOrderAccounting, createProductLookup, findOrderIndex, getStockChanges, ledgerEntryForOrder,
-  toNumber, withLedgerIds,
+  buildOrderAccounting, createProductLookup, findOrderIndex, getOrderPayments, getStockChanges,
+  ledgerEntryForOrder, stockShortageMessage, toNumber, withLedgerIds,
 } from "../utils/orderAccounting";
 
 // نفس قواعد orderService بتاعة الموقع، بس على قاعدة بيانات الجهاز:
@@ -34,12 +34,19 @@ async function changeOrders(clientId, change) {
     if (!client || client.isDeleted) throw new Error("العميل غير موجود");
     const orders = withLedgerIds(clientId, client.orders);
 
-    const { orders: nextOrders, ledgerId, order, stockChanges = new Map() } = change(orders);
+    const { orders: nextOrders, ledgerId, order, previous, stockChanges = new Map() } = change(orders);
 
     const ledgerEntry = await repositories.ledger.getById(ledgerId);
     const products = (await Promise.all(
       [...stockChanges.keys()].map((id) => repositories.products.getById(id))
     )).filter(Boolean);
+
+    const shortage = stockShortageMessage(products, stockChanges);
+    if (shortage) throw new Error(shortage);
+
+    const now = new Date().toISOString();
+    const activeEntry = ledgerEntry && !ledgerEntry.isDeleted ? ledgerEntry : null;
+    if (order) order.payments = getOrderPayments(order, previous, activeEntry, now);
 
     const operations = [
       { type: "update", tableName: "customers", id: clientId, expectedVersion: client.version, data: { orders: nextOrders } },
@@ -47,7 +54,7 @@ async function changeOrders(clientId, change) {
         type: "update", tableName: "products", id: product.id, expectedVersion: product.version,
         data: { stock: toNumber(product.stock) + stockChanges.get(product.id) },
       })),
-      ledgerOperation(ledgerEntry, ledgerId, order, client.name, new Date().toISOString()),
+      ledgerOperation(ledgerEntry, ledgerId, order, client.name, now),
     ].filter(Boolean);
 
     if (await commitLocal(operations)) return;
@@ -78,7 +85,7 @@ export function saveOrder({ clientId, form, products, editing = null }) {
     if (order.status !== "DELIVERED") delete order._originalPaidAmount;
     const next = [...orders];
     next[position] = order;
-    return { orders: next, ledgerId, order, stockChanges: getStockChanges(previous?.items, order.items) };
+    return { orders: next, ledgerId, order, previous, stockChanges: getStockChanges(previous?.items, order.items) };
   });
 }
 
@@ -111,6 +118,6 @@ export function changeOrderStatus({ clientId, order, index, status }) {
     }
     const next = [...orders];
     next[position] = updated;
-    return { orders: next, ledgerId: current.ledgerId, order: updated };
+    return { orders: next, ledgerId: current.ledgerId, order: updated, previous: current };
   });
 }

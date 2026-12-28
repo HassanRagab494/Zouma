@@ -2,7 +2,7 @@
 import { deleteDoc, getDoc, onSnapshot, runTransaction, setDoc } from "firebase/firestore";
 import { repositories } from "../repositories";
 import { saveOrder, removeOrder, changeOrderStatus } from "./orderService";
-import { addProduct, addStockToProduct } from "./productService";
+import { addProduct, addStockToProduct, updateProduct } from "./productService";
 import { restoreBackup } from "./backupService";
 import { syncService } from "./syncService";
 import { commitLocal } from "./localTransaction";
@@ -141,6 +141,33 @@ test("delivering collects the total, and undoing it brings the old payment back"
   expect(database.getPendingQueue()).toEqual([]);
 });
 
+test("a second payment is added with its own date and the first one stays", async () => {
+  await seed();
+  await saveOrder({ clientId: "c1", form: form(5, 100), products: await products() });
+  const [first] = (await client()).orders;
+  await saveOrder({ clientId: "c1", form: { ...form(5, 300), payments: [] }, products: await products(), editing: { order: first, index: 0 } });
+  const [order] = (await client()).orders;
+  expect(order.payments.map((p) => p.amount)).toEqual([100, 200]);
+  expect(order.payments[0]).toEqual(first.payments[0]);
+  expect((await ledger())[0]).toMatchObject({ amount: 300, payments: order.payments });
+});
+
+test("selling more than the stock saves nothing", async () => {
+  await seed();
+  await expect(saveOrder({ clientId: "c1", form: form(11, 50), products: await products() })).rejects.toThrow("شاحن (ناقص 1)");
+  expect((await client()).orders).toEqual([]);
+  expect(await stock()).toBe(10);
+  expect(await ledger()).toEqual([]);
+});
+
+test("changing a price keeps a sale made while the window was open", async () => {
+  await seed();
+  const { stock: openedStock } = await repositories.products.getById("p1");
+  await saveOrder({ clientId: "c1", form: form(3), products: await products() });
+  await updateProduct("p1", { name: "شاحن", sellingPrice: 120, stock: openedStock }, openedStock);
+  expect(await repositories.products.getById("p1")).toMatchObject({ sellingPrice: 120, stock: 7 });
+});
+
 test("a stale batch changes nothing", async () => {
   await seed();
   expect(await commitLocal([
@@ -162,7 +189,7 @@ test("a failure in the middle of a batch rolls everything back", async () => {
 test("adding goods writes the expense to the ledger", async () => {
   await addProduct({ name: "كابل", wholesalePrice: 20, sellingPrice: 40, stock: 5 });
   const [product] = await products();
-  await addStockToProduct(product, { name: "كابل", wholesalePrice: 30, sellingPrice: 45, stock: 2 });
+  await addStockToProduct(product.id, { name: "كابل", wholesalePrice: 30, sellingPrice: 45, stock: 2 });
   expect((await products())[0]).toMatchObject({ stock: 7, wholesalePrice: 30 });
   expect((await ledger()).map((e) => [e.type, e.amount]).sort()).toEqual([["expense", 100], ["expense", 60]]);
 });

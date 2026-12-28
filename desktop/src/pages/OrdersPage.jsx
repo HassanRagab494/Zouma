@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo, useRef } from "react"
 import { repositories } from "../repositories";
 import { useLocalDatabaseChange } from "../hooks/useLocalDatabaseChange";
 import { saveOrder as saveOrderToDb, removeOrder, changeOrderStatus } from "../services/orderService";
+import { localDate } from "../utils/localDate";
 
 import OrdersHeader   from "../components/orders/OrdersHeader";
 import ClientCard     from "../components/orders/ClientCard";
@@ -16,7 +17,7 @@ const createEmptyOrderForm = () => ({
   paidAmount: 0,
   total: 0,
   status: "NEW",
-  date: new Date().toISOString().split("T")[0],
+  date: localDate(),
   notes: "",
 });
 
@@ -129,7 +130,7 @@ function OrdersPage() {
     if (order) {
       const formattedItems = (order.items || [{ productId: "", name: "أوردر", price: order.total, qty: 1 }])
         .map((i) => ({ ...i, searchQuery: i.name || "", showDropdown: false }));
-      setOrderForm({ ...order, paidAmount: order.paidAmount || 0, items: formattedItems, status: order.status || "NEW", date: order.date || new Date().toISOString().split("T")[0], notes: order.notes || "" });
+      setOrderForm({ ...order, paidAmount: order.paidAmount || 0, items: formattedItems, status: order.status || "NEW", date: order.date || localDate(), notes: order.notes || "" });
     } else {
       setOrderForm(createEmptyOrderForm());
     }

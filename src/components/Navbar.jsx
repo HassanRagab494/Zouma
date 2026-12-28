@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { collection, getDocs } from "firebase/firestore";
-import { db } from "../firebaseConfig";
-import { FaBell, FaGift, FaCalendarCheck, FaShoppingCart, FaBoxOpen, FaMoon, FaSun } from "react-icons/fa"; // تمت إضافة أيقونات القمر والشمس
+import { listenToClients, listenToProducts } from "../services/liveData";
+import { FaBell, FaGift, FaCalendarCheck, FaShoppingCart, FaBoxOpen, FaMoon, FaSun, FaQuestionCircle } from "react-icons/fa"; // تمت إضافة أيقونات القمر والشمس
 import { useNavigate } from "react-router-dom";
+import { localDate } from "../utils/localDate";
+import WhatsNew, { useWhatsNew } from "./WhatsNew";
 
 const Navbar = () => {
   const [notifications, setNotifications] = useState([]);
@@ -10,6 +11,7 @@ const Navbar = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState("all");
   const navigate = useNavigate();
+  const whatsNew = useWhatsNew();
 
   // ستيت للدارك مود
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -18,28 +20,8 @@ const Navbar = () => {
     // التحقق من حالة الدارك مود الحالية عند تحميل النافبار
     setIsDarkMode(document.documentElement.classList.contains("dark"));
 
-    const fetchData = async () => {
-      try {
-        const [clientsSnapshot, productsSnapshot] = await Promise.all([
-          getDocs(collection(db, "clients")),
-          getDocs(collection(db, "products"))
-        ]);
-
-        const clients = clientsSnapshot.docs
-          .map((doc) => ({ id: doc.id, ...doc.data() }))
-          .filter((client) => !client.isDeleted);
-        const products = productsSnapshot.docs
-          .map((doc) => ({ id: doc.id, ...doc.data() }))
-          .filter((product) => !product.isDeleted);
-        
-        generateNotifications(clients, products);
-      } catch (err) {
-        console.error(err);
-      }
-    };
-
     const generateNotifications = (clients, products) => {
-      const today = new Date().toISOString().split("T")[0];
+      const today = localDate();
       const notes = [];
 
       clients.forEach((client) => {
@@ -50,7 +32,7 @@ const Navbar = () => {
           const firstPurchase = new Date(client.firstPurchaseDate);
           const oneYearLater = new Date(firstPurchase);
           oneYearLater.setFullYear(oneYearLater.getFullYear() + 1);
-          if (oneYearLater.toISOString().split("T")[0] === today) {
+          if (localDate(oneYearLater) === today) {
             notes.push({ type: "anniversary", text: `مر سنة على أول شراء للعميل ${client.name}` });
           }
         }
@@ -73,9 +55,18 @@ const Navbar = () => {
       setNotifications(notes);
     };
 
-    fetchData();
-    const interval = setInterval(fetchData, 30000);
-    return () => clearInterval(interval);
+    let clients = [];
+    let products = [];
+    const refresh = () => generateNotifications(clients, products);
+    const stopClients = listenToClients((list) => { clients = list; refresh(); });
+    const stopProducts = listenToProducts((list) => { products = list; refresh(); });
+    // من غير أي قراءة من السيرفر، بس عشان تنبيهات اليوم تتغير بعد نص الليل
+    const interval = setInterval(refresh, 60000);
+    return () => {
+      stopClients();
+      stopProducts();
+      clearInterval(interval);
+    };
   }, []);
 
   // دالة تبديل الدارك مود
@@ -146,6 +137,15 @@ const Navbar = () => {
             title={isDarkMode ? "تفعيل الوضع الفاتح" : "تفعيل الوضع الليلي"}
           >
             {isDarkMode ? <FaSun size={20} /> : <FaMoon size={20} />}
+          </button>
+
+          <button
+            onClick={whatsNew.show}
+            className="text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white transition-colors"
+            title="إيه الجديد؟"
+            aria-label="إيه الجديد؟"
+          >
+            <FaQuestionCircle size={20} />
           </button>
 
           <div className="relative cursor-pointer text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white transition-colors" onClick={() => setShowModal(true)}>
@@ -230,6 +230,7 @@ const Navbar = () => {
       </nav>
 
       <div className="h-[57px] w-full shrink-0"></div>
+      {whatsNew.open && <WhatsNew onClose={whatsNew.close} />}
     </>
   );
 };

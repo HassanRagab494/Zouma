@@ -10,6 +10,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
   const subTotal = orderForm.items.reduce((s, i) => s + (parseFloat(i.price) || 0), 0);
   const finalTotal = (subTotal * (1 - (parseFloat(orderForm.discountPercentage || 0) / 100))).toFixed(2);
   const remaining = (parseFloat(finalTotal) - parseFloat(orderForm.paidAmount || 0)).toFixed(2);
+  const payments = orderForm.payments || [];
   const currentClient = clients.find((c) => c.id === currentClientId);
 
   const handleDownloadImage = async () => {
@@ -110,7 +111,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
                     const exactMatch = availableProducts.find(
                       (p) => p.name.trim().toLowerCase() === val.trim().toLowerCase()
                     );
-                    if (exactMatch && exactMatch.stock > 0) {
+                    if (exactMatch) {
                       newItems[idx].productId = exactMatch.id;
                       newItems[idx].unitPrice = exactMatch.sellingPrice;
                       newItems[idx].price = exactMatch.sellingPrice * (newItems[idx].qty || 1);
@@ -187,7 +188,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
                   placeholder="الكمية"
                   value={item.qty || 1}
                   onChange={(e) => {
-                    const newQty = parseInt(e.target.value) || 1;
+                    const newQty = Math.max(parseInt(e.target.value) || 1, 1);
                     const newItems = [...orderForm.items];
                     newItems[idx].qty = newQty;
                     if (newItems[idx].unitPrice) {
@@ -258,7 +259,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
                 />
               </div>
               <div className="flex-1 bg-green-50 dark:bg-green-900/10 p-2 rounded-xl border border-green-100 dark:border-green-900/30">
-                <label className="text-[10px] font-bold text-green-600 dark:text-green-500 block text-right pr-1 mb-1">المدفوع من العميل (كاش)</label>
+                <label className="text-[10px] font-bold text-green-600 dark:text-green-500 block text-right pr-1 mb-1">إجمالي المدفوع من العميل (كاش)</label>
                 <input
                   type="number"
                   className="w-full border-2 border-green-200 dark:border-green-800/50 bg-white dark:bg-gray-800 p-2 rounded-lg text-center font-black text-green-600 dark:text-green-400 outline-none focus:border-green-500"
@@ -266,6 +267,20 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
                   onChange={(e) => setOrderForm({ ...orderForm, paidAmount: e.target.value })}
                 />
               </div>
+            </div>
+
+            <div className="w-full text-right text-xs font-bold text-gray-500 dark:text-gray-400">
+              <p>لو العميل دفع مبلغ جديد، اكتب الإجمالي بعد الدفعة، والفرق هيتسجل في الدفتر بتاريخ النهاردة.</p>
+              {payments.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {payments.map((payment, i) => (
+                    <li key={i} className="flex justify-between bg-gray-50 dark:bg-gray-900/50 px-3 py-1.5 rounded-lg">
+                      <span>دفعة {i + 1}: {new Date(payment.date).toLocaleDateString("ar-EG")}</span>
+                      <span className="text-green-600 dark:text-green-400">{payment.amount} ج</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         </div>

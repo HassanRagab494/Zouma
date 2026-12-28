@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { repositories } from "../repositories";
 import { useLocalDatabaseChange } from "../hooks/useLocalDatabaseChange";
+import { expandLedgerPayments } from "../utils/orderAccounting";
 import LedgerTotals, { formatAmount } from "../components/LedgerTotals";
 
 const emptyForm = { title: "", type: "expense", amount: "", note: "" };
@@ -41,7 +42,7 @@ export default function LedgerPage() {
 
   const fetchEntries = useCallback(async () => {
     try {
-      const rows = await repositories.ledger.getAll();
+      const rows = expandLedgerPayments(await repositories.ledger.getAll());
       rows.sort((x, y) => (getEntryDate(y.createdAt)?.getTime() || 0) - (getEntryDate(x.createdAt)?.getTime() || 0));
       setEntries(rows);
     } catch (err) {
@@ -131,7 +132,7 @@ export default function LedgerPage() {
       </div>
     </form>
     <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-x-auto">
-      {loading ? <p className="p-8 text-center font-bold">جاري تحميل الدفتر...</p> : visibleEntries.length === 0 ? <p className="p-8 text-center font-bold text-gray-400">لا توجد حركات مطابقة للفلاتر</p> : <table className="w-full min-w-[760px] text-center"><thead className="bg-gray-50 dark:bg-gray-900/50"><tr><th className="p-4">البند</th><th>النوع</th><th>المبلغ</th><th>التاريخ والوقت</th><th>ملاحظات</th><th></th></tr></thead><tbody className="divide-y dark:divide-gray-700">{visibleEntries.map((entry) => <tr key={entry.id}><td className="p-4 font-black">{entry.title}</td><td className={entry.type === "income" ? "text-green-600 font-bold" : "text-red-600 font-bold"}>{entry.type === "income" ? "داخل" : "خارج"}</td><td className="font-black">{formatAmount(Number(entry.amount || 0), amountsVisible)}</td><td className="text-sm">{formatDate(entry.createdAt)}</td><td>{entry.note || "—"}</td><td>{entry.source === "order" ? <span className="text-xs text-gray-400 font-bold">تلقائي من الطلبات</span> : <div className="flex justify-center gap-3"><button onClick={() => startEdit(entry)} className="text-blue-600 font-bold">تعديل</button><button onClick={() => removeEntry(entry)} className="text-red-500 font-bold">حذف</button></div>}</td></tr>)}</tbody></table>}
+      {loading ? <p className="p-8 text-center font-bold">جاري تحميل الدفتر...</p> : visibleEntries.length === 0 ? <p className="p-8 text-center font-bold text-gray-400">لا توجد حركات مطابقة للفلاتر</p> : <table className="w-full min-w-[760px] text-center"><thead className="bg-gray-50 dark:bg-gray-900/50"><tr><th className="p-4">البند</th><th>النوع</th><th>المبلغ</th><th>التاريخ والوقت</th><th>ملاحظات</th><th></th></tr></thead><tbody className="divide-y dark:divide-gray-700">{visibleEntries.map((entry) => <tr key={entry.rowId || entry.id}><td className="p-4 font-black">{entry.title}</td><td className={entry.type === "income" ? "text-green-600 font-bold" : "text-red-600 font-bold"}>{entry.type === "income" ? "داخل" : "خارج"}</td><td className="font-black">{formatAmount(Number(entry.amount || 0), amountsVisible)}</td><td className="text-sm">{formatDate(entry.createdAt)}</td><td>{entry.note || "—"}</td><td>{entry.source === "order" ? <span className="text-xs text-gray-400 font-bold">تلقائي من الطلبات</span> : <div className="flex justify-center gap-3"><button onClick={() => startEdit(entry)} className="text-blue-600 font-bold">تعديل</button><button onClick={() => removeEntry(entry)} className="text-red-500 font-bold">حذف</button></div>}</td></tr>)}</tbody></table>}
     </div>
   </div>;
 }

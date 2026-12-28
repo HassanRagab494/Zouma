@@ -131,16 +131,64 @@ export function findOrderIndex(orders, order, index) {
   return orders.findIndex((o) => key(o) === wanted);
 }
 
-// حركة الدفتر المطابقة للأوردر، أو null لو مفيش مبلغ مدفوع
+// رسالة لو المخزون مايكفيش الأوردر، أو null لو كله متاح. الكمية اللي بترجع للمخزون مابتتمنعش أبداً
+export function stockShortageMessage(products, stockChanges) {
+  const short = products
+    .map((p) => ({ name: p.name, change: stockChanges.get(p.id) || 0, left: toNumber(p.stock) + (stockChanges.get(p.id) || 0) }))
+    .filter(({ change, left }) => change < 0 && left < 0);
+  if (short.length === 0) return null;
+  return `الكمية المتاحة في المخزن مش كفاية: ${short.map(({ name, left }) => `${name} (ناقص ${-left})`).join("، ")}`;
+}
+
+const toIsoDate = (value) => {
+  const date = value?.toDate ? value.toDate() : new Date(value || NaN);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+};
+
+// بيخلي مجموع الدفعات يساوي المدفوع: الزيادة دفعة جديدة بتاريخها،
+// والنقص تصحيح بيتشال من آخر دفعة، عشان الشهور القديمة ماتتغيرش
+export function reconcilePayments(payments, paid, date) {
+  const next = (Array.isArray(payments) ? payments : [])
+    .map((p) => ({ amount: toNumber(p.amount), date: p.date })).filter((p) => p.amount > 0);
+  let diff = round2(Math.max(toNumber(paid), 0) - next.reduce((sum, p) => sum + p.amount, 0));
+  if (diff > 0) next.push({ amount: diff, date });
+  while (diff < 0 && next.length > 0) {
+    const last = next.pop();
+    const left = round2(last.amount + diff);
+    if (left > 0) next.push({ ...last, amount: left });
+    diff = Math.min(left, 0);
+  }
+  return next;
+}
+
+// دفعات الأوردر بعد الحفظ. اللي اتدفع قبل كده بياخد تاريخ حركته في الدفتر، أو تاريخ الأوردر لو مالوش حركة
+export function getOrderPayments(order, previous, ledgerEntry, now) {
+  const orderDate = previous?.date && toIsoDate(`${previous.date}T12:00:00.000Z`);
+  const before = previous
+    ? reconcilePayments(previous.payments, previous.paidAmount, toIsoDate(ledgerEntry?.createdAt) || orderDate || now)
+    : [];
+  return reconcilePayments(before, order.paidAmount, now);
+}
+
+// حركة الدفتر المطابقة للأوردر، أو null لو مفيش مبلغ مدفوع. amount هو الإجمالي و payments تفصيله
 export function ledgerEntryForOrder(order, clientName, existing, now) {
   const paid = order ? toNumber(order.paidAmount) : 0;
   if (paid <= 0) return null;
-  // تاريخ التحصيل بيفضل زي ما هو طول ما المبلغ ماتغيرش، عشان مايتنقلش لشهر تاني
-  const keepDate = existing?.createdAt && toNumber(existing.amount) === paid;
+  const sameAmount = existing && toNumber(existing.amount) === paid;
+  const payments = reconcilePayments(order.payments, paid, (sameAmount && toIsoDate(existing.createdAt)) || now);
   return {
-    title: "تحصيل طلبات", type: "income", amount: paid,
+    title: "تحصيل طلبات", type: "income", amount: paid, payments,
     note: `دفعة من ${clientName || "عميل"}`,
     source: "order", sourceId: order.ledgerId,
-    createdAt: keepDate ? existing.createdAt : now,
+    createdAt: payments[payments.length - 1].date,
   };
+}
+
+// صف لكل دفعة في صفحة الدفتر. لو نسخة قديمة من البرنامج غيّرت المبلغ، الفرق بياخد تاريخ الحركة
+export function expandLedgerPayments(entries) {
+  return entries.flatMap((entry) => {
+    if (entry.source !== "order" || !Array.isArray(entry.payments)) return [entry];
+    return reconcilePayments(entry.payments, entry.amount, entry.createdAt)
+      .map((payment, index) => ({ ...entry, rowId: `${entry.id}_${index}`, amount: payment.amount, createdAt: payment.date }));
+  });
 }

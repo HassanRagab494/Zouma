@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
-import { db } from "../firebaseConfig";
+import { listenToClients, newestFirst } from "../services/liveData";
 
 function ClientsPhoneBook() {
   const [clients, setClients] = useState([]);
@@ -13,25 +12,13 @@ function ClientsPhoneBook() {
   const [selected, setSelected] = useState(new Set());
   const [selectMode, setSelectMode] = useState(false);
 
-  useEffect(() => {
-    setLoading(true);
-    const q = query(collection(db, "clients"), orderBy("createdAt", "desc"));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const list = snapshot.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((item) => !item.isDeleted);
-        setClients(list);
-        setLoading(false);
-      },
-      (err) => {
-        setError(err.message);
-        setLoading(false);
-      }
-    );
-    return () => unsubscribe();
-  }, []);
+  useEffect(() => listenToClients((list) => {
+    setClients(newestFirst(list));
+    setLoading(false);
+  }, (err) => {
+    setError(err.message);
+    setLoading(false);
+  }), []);
 
   /* ---- helpers ---- */
   const getTotal = (orders) =>
