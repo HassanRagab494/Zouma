@@ -68,6 +68,17 @@ const InvoicePreview = React.forwardRef(
             </div>
           </div>
 
+          {(orderForm.returns || []).length > 0 && (
+            <div className="mt-4 pt-3 border-t border-gray-200 text-[10px] text-right bg-orange-50 p-2 rounded-lg">
+              <p className="font-bold text-orange-600 mb-1">مرتجعات (اتخصمت من الفاتورة):</p>
+              {orderForm.returns.map((r) => (
+                <p key={r.id} className="text-gray-700">
+                  {r.date}: {r.items.map((i) => `${i.name} (x${i.qty})`).join(" + ")} = {r.total} ج
+                </p>
+              ))}
+            </div>
+          )}
+
           {orderForm.notes && (
             <div className="mt-4 pt-3 border-t border-gray-200 text-[10px] text-right bg-blue-50 p-2 rounded-lg">
               <p className="font-bold text-blue-600 mb-1">ملحوظات:</p>

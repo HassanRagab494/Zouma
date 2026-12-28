@@ -2,14 +2,16 @@ import React, { useEffect, useState, useCallback, useMemo, useRef } from "react"
 import { collection, addDoc, doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "../firebaseConfig";
 import { listenToClients, listenToProducts, newestFirst } from "../services/liveData";
-import { saveOrder as saveOrderToDb, removeOrder, changeOrderStatus } from "../services/orderService";
+import { saveOrder as saveOrderToDb, removeOrder, changeOrderStatus, returnOrderItems, cancelOrderReturn } from "../services/orderService";
 import { localDate } from "../utils/localDate";
+import { invoiceMessage, reminderMessage, whatsAppNumber, whatsAppUrl } from "../utils/whatsapp";
 
 import OrdersHeader   from "../components/orders/OrdersHeader";
 import ClientCard     from "../components/orders/ClientCard";
 import ClientModal    from "../components/orders/ClientModal";
 import OrderModal     from "../components/orders/OrderModal";
 import NotesModal     from "../components/orders/NotesModal";
+import ReturnModal    from "../components/orders/ReturnModal";
 
 // دالة مش ثابت: كل أوردر جديد لازم يبدأ بأصناف فاضية وتاريخ النهاردة
 const createEmptyOrderForm = () => ({
@@ -41,6 +43,7 @@ function OrdersPage() {
   const [orderForm, setOrderForm]             = useState(createEmptyOrderForm);
   const savingOrder = useRef(false);
 
+  const [returning, setReturning]             = useState(null); // { client, order, index }
   const [notesModal, setNotesModal]           = useState({ show: false, notes: "", clientName: "", orderDate: "" });
   const [successMessage, setSuccessMessage]   = useState("");
   const [copiedPhone, setCopiedPhone]         = useState(null);
@@ -56,10 +59,9 @@ function OrdersPage() {
   /* helpers */
   const showSuccess = (msg) => { setSuccessMessage(msg); setTimeout(() => setSuccessMessage(""), 2000); };
 
-  const openWhatsApp = (phone) => {
-    const clean = phone.replace(/\D/g, "");
-    const formatted = clean.startsWith("0") ? "2" + clean : clean;
-    window.open(`https://wa.me/${formatted}`, "_blank", "noopener,noreferrer");
+  const openWhatsApp = (phone, text) => {
+    if (!whatsAppNumber(phone)) return alert("العميل ده مالوش رقم تليفون مسجل.");
+    return window.open(whatsAppUrl(phone, text), "_blank", "noopener,noreferrer");
   };
 
   const copyToClipboard = (text) => {
@@ -176,6 +178,20 @@ function OrdersPage() {
     } catch (err) { alert("خطأ في حذف الفاتورة: " + err.message); }
   };
 
+  const saveReturn = async ({ lines, refund }) => {
+    const { client, order, index } = returning;
+    await returnOrderItems(db, { clientId: client.id, order, index, lines, refund, products: availableProducts });
+    setReturning(null);
+    showSuccess("المرتجع اتسجل");
+  };
+
+  const cancelReturn = async (returnId) => {
+    const { client, order, index } = returning;
+    await cancelOrderReturn(db, { clientId: client.id, order, index, returnId });
+    setReturning(null);
+    showSuccess("المرتجع اتلغى");
+  };
+
   const updateStatusQuickly = async (clientId, orderIndex, newStatus) => {
     try {
       const order = clients.find((c) => c.id === clientId).orders[orderIndex];
@@ -258,6 +274,9 @@ function OrdersPage() {
               onEditOrder={openOrderModal}
               onDeleteOrder={deleteOrder}
               onUpdateStatus={updateStatusQuickly}
+              onReturnOrder={(c, order, index) => setReturning({ client: c, order, index })}
+              onSendInvoice={(c, order) => openWhatsApp(c.phone || c.phone2, invoiceMessage(c, order))}
+              onSendReminder={(c) => openWhatsApp(c.phone || c.phone2, reminderMessage(c))}
               onShowNotes={({ notes, clientName, orderDate }) =>
                 setNotesModal({ show: true, notes, clientName, orderDate })
               }
@@ -286,6 +305,17 @@ function OrdersPage() {
         clients={clients}
         availableProducts={availableProducts}
       />
+
+      {returning && (
+        <ReturnModal
+          client={returning.client}
+          order={returning.order}
+          products={availableProducts}
+          onClose={() => setReturning(null)}
+          onSave={saveReturn}
+          onCancelReturn={cancelReturn}
+        />
+      )}
 
       <NotesModal
         show={notesModal.show}

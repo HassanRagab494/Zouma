@@ -3,6 +3,8 @@ import { collection, doc, addDoc, setDoc, getDoc } from "firebase/firestore";
 import { db } from "../firebaseConfig";
 import { listenToProducts } from "../services/liveData";
 import { addStockToProduct, updateProduct } from "../services/productService";
+import { createBarcode, findByBarcode, isPrintableBarcode, normalizeBarcode } from "../utils/barcode";
+import LabelModal from "../components/products/LabelModal";
 
 // مكون الموديول الأساسي (تم تحديثه للدارك مود)
 const TailwindModal = ({ show, onClose, title, children, footer }) => {
@@ -43,7 +45,9 @@ function ProductsPage() {
     wholesalePrice: "",
     sellingPrice: "",
     stock: "",
+    barcode: "",
   });
+  const [labelProduct, setLabelProduct] = useState(null);
 
   // جديد: استماع لحظي (onSnapshot) بدل القراءة لمرة واحدة (getDocs).
   // ده بيخلي أي تغيير في Firebase (من الديسكتوب أو من مستخدم ويب تاني)
@@ -65,7 +69,8 @@ function ProductsPage() {
         name: productForm.name,
         wholesalePrice: Number(productForm.wholesalePrice),
         sellingPrice: Number(productForm.sellingPrice),
-        stock: Number(productForm.stock), 
+        stock: Number(productForm.stock),
+        barcode: normalizeBarcode(productForm.barcode),
       };
 
       if (idToUpdate) {
@@ -101,6 +106,7 @@ function ProductsPage() {
         wholesalePrice: Number(productForm.wholesalePrice),
         sellingPrice: Number(productForm.sellingPrice),
         stock: Number(productForm.stock),
+        barcode: normalizeBarcode(productForm.barcode),
       });
       closeAll();
     } catch (err) {
@@ -111,7 +117,7 @@ function ProductsPage() {
   const closeAll = () => {
     setShowModal(false);
     setShowDuplicateModal(false);
-    setProductForm({ serial: "", name: "", wholesalePrice: "", sellingPrice: "", stock: "" });
+    setProductForm({ serial: "", name: "", wholesalePrice: "", sellingPrice: "", stock: "", barcode: "" });
     setEditingId(null);
     setDuplicateProduct(null);
     // ملحوظة: مفيش داعي لإعادة تحميل القائمة يدويًا هنا،
@@ -119,6 +125,12 @@ function ProductsPage() {
   };
 
   const saveProduct = async () => {
+    const barcode = normalizeBarcode(productForm.barcode);
+    if (barcode && !isPrintableBarcode(barcode)) return alert("الباركود لازم يكون أرقام أو حروف إنجليزي من غير مسافات.");
+    const sameBarcode = findByBarcode(products, barcode);
+    if (sameBarcode && sameBarcode.id !== editingId && sameBarcode.name.trim() !== productForm.name.trim()) {
+      return alert(`الباركود ده مسجل على منتج تاني: ${sameBarcode.name}`);
+    }
     const existingProduct = products.find(
       (p) => p.name.trim() === productForm.name.trim()
     );
@@ -159,12 +171,12 @@ function ProductsPage() {
 
   const openModal = (product = null) => {
     if (product) {
-      setProductForm(product);
+      setProductForm({ ...product, barcode: product.barcode || "" });
       setEditingId(product.id);
       setOpenedStock(product.stock);
     } else {
       const nextSerial = products.length > 0 ? Math.max(...products.map(p => p.serial)) + 1 : 1;
-      setProductForm({ serial: nextSerial, name: "", wholesalePrice: "", sellingPrice: "", stock: "" });
+      setProductForm({ serial: nextSerial, name: "", wholesalePrice: "", sellingPrice: "", stock: "", barcode: "" });
       setEditingId(null);
     }
     setShowModal(true);
@@ -172,7 +184,8 @@ function ProductsPage() {
 
   const filteredProducts = products.filter(p => 
     p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    p.serial.toString().includes(searchTerm)
+    String(p.serial ?? "").includes(searchTerm) ||
+    (searchTerm.trim() !== "" && normalizeBarcode(p.barcode).includes(normalizeBarcode(searchTerm)))
   );
 
   const lowStockCount = products.filter(p => p.stock <= 2).length;
@@ -239,7 +252,7 @@ function ProductsPage() {
           <input 
              type="text" 
              className="w-full border-2 border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-4 rounded-xl outline-none focus:border-blue-400 dark:focus:border-blue-500 text-right font-bold text-gray-800 dark:text-gray-100 placeholder-gray-400 transition-colors" 
-             placeholder="ابحث باسم البضاعة أو رقم التسلسل..." 
+             placeholder="ابحث بالاسم أو التسلسل أو الباركود..." 
              value={searchTerm} 
              onChange={(e) => setSearchTerm(e.target.value)} 
           />
@@ -252,6 +265,7 @@ function ProductsPage() {
                 <tr>
                 <th className="p-4 font-bold">التسلسل</th>
                 <th className="p-4 font-bold">البضاعة (الاسم)</th>
+                <th className="p-4 font-bold">الباركود</th>
                 <th className="p-4 font-bold">سعر الجملة</th>
                 <th className="p-4 font-bold">سعر البيع</th>
                 <th className="p-4 font-bold">الكمية المتوفرة</th>
@@ -261,7 +275,7 @@ function ProductsPage() {
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-sm">
                 {filteredProducts.length === 0 ? (
                     <tr>
-                        <td colSpan="6" className="text-center p-10 text-gray-400 dark:text-gray-500 font-bold">
+                        <td colSpan="7" className="text-center p-10 text-gray-400 dark:text-gray-500 font-bold">
                             <span className="text-3xl block mb-2">📦</span>
                             لا توجد منتجات مطابقة للبحث
                         </td>
@@ -271,6 +285,7 @@ function ProductsPage() {
                     <tr key={p.id} className={`transition-colors ${p.stock <= 2 ? 'bg-red-50/50 dark:bg-red-900/10 hover:bg-red-100/50 dark:hover:bg-red-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'}`}>
                         <td className="p-4 font-sans font-bold text-gray-400 dark:text-gray-500">#{p.serial}</td>
                         <td className="p-4 font-bold text-gray-800 dark:text-gray-200">{p.name}</td>
+                        <td className="p-4 font-sans text-xs font-bold text-gray-500 dark:text-gray-400">{p.barcode || "—"}</td>
                         <td className="p-4 font-bold text-orange-600 dark:text-orange-400">{p.wholesalePrice} ج</td>
                         <td className="p-4 font-black text-green-600 dark:text-green-400">{p.sellingPrice} ج</td>
                         <td className="p-4">
@@ -286,6 +301,7 @@ function ProductsPage() {
                         </td>
                         <td className="p-4 flex justify-center gap-2">
                         <button onClick={() => openModal(p)} className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-gray-200 dark:hover:bg-gray-600 transition-all">تعديل</button>
+                        {p.barcode && <button onClick={() => setLabelProduct(p)} className="bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-all">ملصق</button>}
                         <button onClick={() => deleteProduct(p.id, p.name)} className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-red-100 dark:hover:bg-red-900/40 transition-all">حذف</button>
                         </td>
                     </tr>
@@ -309,6 +325,13 @@ function ProductsPage() {
               <input className="w-full border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 rounded-xl outline-none font-black text-gray-800 dark:text-white focus:border-blue-500 dark:focus:border-blue-500 transition-colors" value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} placeholder="مثال: جراب أيفون 13" />
             </div>
           </div>
+          <div>
+            <label htmlFor="product-barcode" className="text-[10px] uppercase tracking-wider font-bold text-purple-600 dark:text-purple-400 mb-1.5 block">الباركود (اختياري)</label>
+            <div className="flex gap-2">
+              <input id="product-barcode" className="flex-1 min-w-0 border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 rounded-xl outline-none font-bold text-gray-800 dark:text-white focus:border-purple-500 transition-colors" value={productForm.barcode} onChange={(e) => setProductForm({ ...productForm, barcode: e.target.value })} placeholder="اقرا الباركود بالجهاز أو اكتبه" />
+              <button type="button" onClick={() => setProductForm({ ...productForm, barcode: createBarcode(products) })} className="bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 px-4 rounded-xl text-sm font-bold whitespace-nowrap">اعمل باركود جديد</button>
+            </div>
+          </div>
           <div className="grid grid-cols-3 gap-4 border-t dark:border-gray-800 pt-5">
             <div>
               <label className="text-[10px] uppercase tracking-wider font-bold text-orange-600 dark:text-orange-400 mb-1.5 block">سعر الجملة</label>
@@ -328,6 +351,8 @@ function ProductsPage() {
           </button>
         </div>
       </TailwindModal>
+
+      {labelProduct && <LabelModal product={labelProduct} onClose={() => setLabelProduct(null)} />}
 
       {/* ------------------ مودال التحذير من تكرار المنتج ------------------ */}
       <TailwindModal 

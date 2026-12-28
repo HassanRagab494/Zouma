@@ -5,8 +5,8 @@ export const toNumber = (value) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const isNumeric = (value) => Number.isFinite(parseFloat(value));
-const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+export const isNumeric = (value) => Number.isFinite(parseFloat(value));
+export const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const normalizeName = (name) => String(name || "").trim().toLowerCase();
 
 // بيرجع دالة تجيب المنتج بالـ id، ولو مش موجود بالاسم
@@ -21,10 +21,10 @@ export function createProductLookup(products = []) {
   return (item) => byId.get(item.productId) || byName.get(normalizeName(item.name));
 }
 
-const itemsKey = (items = []) =>
+export const itemsKey = (items = []) =>
   JSON.stringify(items.map((i) => [i.productId || "", normalizeName(i.name), toNumber(i.qty) || 1]));
 
-function costItems(items, findProduct, previousItems = []) {
+export function costItems(items, findProduct, previousItems = []) {
   const itemId = (i) => i.productId || normalizeName(i.name);
   const oldCosts = new Map(
     previousItems.filter((i) => isNumeric(i.unitCost)).map((i) => [itemId(i), toNumber(i.unitCost)])
@@ -146,34 +146,41 @@ const toIsoDate = (value) => {
 };
 
 // بيخلي مجموع الدفعات يساوي المدفوع: الزيادة دفعة جديدة بتاريخها،
-// والنقص تصحيح بيتشال من آخر دفعة، عشان الشهور القديمة ماتتغيرش
+// والنقص تصحيح بيتشال من آخر دفعة، عشان الشهور القديمة ماتتغيرش.
+// الدفعة السالبة فلوس رجعت للعميل مع مرتجع، ومعاها returnId
 export function reconcilePayments(payments, paid, date) {
   const next = (Array.isArray(payments) ? payments : [])
-    .map((p) => ({ amount: toNumber(p.amount), date: p.date })).filter((p) => p.amount > 0);
+    .map((p) => ({ ...p, amount: toNumber(p.amount) })).filter((p) => p.amount !== 0);
   let diff = round2(Math.max(toNumber(paid), 0) - next.reduce((sum, p) => sum + p.amount, 0));
   if (diff > 0) next.push({ amount: diff, date });
-  while (diff < 0 && next.length > 0) {
-    const last = next.pop();
-    const left = round2(last.amount + diff);
-    if (left > 0) next.push({ ...last, amount: left });
+  for (let i = next.length - 1; i >= 0 && diff < 0; i--) {
+    if (next[i].amount < 0) continue;
+    const left = round2(next[i].amount + diff);
+    if (left > 0) next[i] = { ...next[i], amount: left };
+    else next.splice(i, 1);
     diff = Math.min(left, 0);
   }
   return next;
 }
 
 // دفعات الأوردر بعد الحفظ. اللي اتدفع قبل كده بياخد تاريخ حركته في الدفتر، أو تاريخ الأوردر لو مالوش حركة
-export function getOrderPayments(order, previous, ledgerEntry, now) {
+// refund = { amount, returnId } لو في فلوس رجعت للعميل في نفس العملية
+export function getOrderPayments(order, previous, ledgerEntry, now, refund = null) {
   const orderDate = previous?.date && toIsoDate(`${previous.date}T12:00:00.000Z`);
   const before = previous
     ? reconcilePayments(previous.payments, previous.paidAmount, toIsoDate(ledgerEntry?.createdAt) || orderDate || now)
     : [];
+  if (refund?.amount > 0) before.push({ amount: -refund.amount, date: now, returnId: refund.returnId });
   return reconcilePayments(before, order.paidAmount, now);
 }
 
-// حركة الدفتر المطابقة للأوردر، أو null لو مفيش مبلغ مدفوع. amount هو الإجمالي و payments تفصيله
+// حركة الدفتر المطابقة للأوردر، أو null لو مفيش مبلغ مدفوع. amount هو الإجمالي و payments تفصيله.
+// أوردر فلوسه رجعت كلها حركته بتفضل موجودة بصفر، عشان الدفعة والمرتجع يفضلوا ظاهرين كل واحد في شهره
 export function ledgerEntryForOrder(order, clientName, existing, now) {
-  const paid = order ? toNumber(order.paidAmount) : 0;
-  if (paid <= 0) return null;
+  if (!order) return null;
+  const paid = Math.max(toNumber(order.paidAmount), 0);
+  const hasRefund = (order.payments || []).some((p) => toNumber(p.amount) < 0);
+  if (paid === 0 && !hasRefund) return null;
   const sameAmount = existing && toNumber(existing.amount) === paid;
   const payments = reconcilePayments(order.payments, paid, (sameAmount && toIsoDate(existing.createdAt)) || now);
   return {
@@ -189,6 +196,14 @@ export function expandLedgerPayments(entries) {
   return entries.flatMap((entry) => {
     if (entry.source !== "order" || !Array.isArray(entry.payments)) return [entry];
     return reconcilePayments(entry.payments, entry.amount, entry.createdAt)
-      .map((payment, index) => ({ ...entry, rowId: `${entry.id}_${index}`, amount: payment.amount, createdAt: payment.date }));
+      .map((payment, index) => ({
+        ...entry,
+        rowId: `${entry.id}_${index}`,
+        amount: Math.abs(payment.amount),
+        createdAt: payment.date,
+        ...(payment.amount < 0 && {
+          title: "مرتجع طلبات", type: "expense", note: String(entry.note || "").replace("دفعة من", "فلوس رجعت لـ"),
+        }),
+      }));
   });
 }

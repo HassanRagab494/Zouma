@@ -1,14 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { repositories } from "../repositories";
 import { useLocalDatabaseChange } from "../hooks/useLocalDatabaseChange";
-import { createProductLookup, getOrderFinancials } from "../utils/orderAccounting";
+import { createProductLookup } from "../utils/orderAccounting";
+import { localDate } from "../utils/localDate";
+import {
+  expensesByTitle, getExpenses, getOrderEvents, inPeriod, monthlySummaries, monthOf, monthPeriod, summarize,
+} from "../utils/profitReport";
+import PeriodFilter from "../components/profits/PeriodFilter";
+import NetProfit from "../components/profits/NetProfit";
+import MonthlyProfits from "../components/profits/MonthlyProfits";
 
 function ProfitsPage() {
   const [clients, setClients] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [filterDate, setFilterDate] = useState("");
+  const [period, setPeriod] = useState(() => monthPeriod(monthOf(localDate())));
+  const [ledgerExpenses, setLedgerExpenses] = useState([]);
+  // في الذاكرة بس، فالخروج من الصفحة بيخفي الأرقام تاني
+  const [expensesVisible, setExpensesVisible] = useState(false);
 
   const fetchData = useCallback(async () => {
     try {
@@ -30,26 +40,35 @@ function ProfitsPage() {
   useEffect(() => { fetchData(); }, [fetchData]);
   useLocalDatabaseChange(["customers", "products"], fetchData);
 
-  const allOrders = useMemo(() => {
+  // المصاريف مابتتقراش من الدفتر غير بعد الباسورد
+  const fetchExpenses = useCallback(async () => {
+    if (!expensesVisible) return;
+    try {
+      setLedgerExpenses(getExpenses(await repositories.ledger.getAll()));
+    } catch (err) {
+      console.error(err);
+    }
+  }, [expensesVisible]);
+
+  useEffect(() => { fetchExpenses(); }, [fetchExpenses]);
+  useLocalDatabaseChange("ledger", fetchExpenses);
+
+  const allEvents = useMemo(() => {
     const findProduct = createProductLookup(products);
-    return clients.flatMap((client) => (client.orders || []).map((order) => ({
-      ...order,
-      ...getOrderFinancials(order, findProduct),
-      clientName: client.name,
-    })));
+    return clients
+      .flatMap((client) => (client.orders || []).flatMap((order) =>
+        getOrderEvents(order, findProduct).map((event) => ({ ...event, name: order.name, clientName: client.name }))
+      ))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }, [clients, products]);
-  const filteredOrders = filterDate
-    ? allOrders.filter(o => o.date === filterDate)
-    : allOrders;
+  const months = useMemo(() => monthlySummaries(allEvents, ledgerExpenses), [allEvents, ledgerExpenses]);
 
-  // الحسابات
-  const totalRevenue = filteredOrders.reduce((sum, o) => sum + o.total, 0);
-  const totalCost = filteredOrders.reduce((sum, o) => sum + o.cost, 0);
-  const totalProfit = filteredOrders.reduce((sum, o) => sum + o.profit, 0);
-  const totalDiscount = filteredOrders.reduce((sum, o) => sum + o.discount, 0);
+  const events = allEvents.filter((event) => inPeriod(event, period));
+  const expenses = ledgerExpenses.filter((expense) => inPeriod(expense, period));
+  const summary = summarize(events, expenses);
 
-  const estimatedCount = filteredOrders.filter((o) => o.estimated).length;
-  const incompleteCount = filteredOrders.filter((o) => o.costIncomplete).length;
+  const estimatedCount = events.filter((e) => e.estimated && e.kind === "sale").length;
+  const incompleteCount = events.filter((e) => e.costIncomplete && e.kind === "sale").length;
 
   if (loading) return (
     <div className="flex flex-col justify-center items-center h-[calc(100vh-100px)] transition-colors duration-300">
@@ -70,23 +89,7 @@ function ProfitsPage() {
             <p className="text-sm text-gray-500 dark:text-gray-400 font-bold mt-1">تحليل مالي مفصل لحركة المبيعات</p>
           </div>
 
-          <div className="bg-white dark:bg-gray-800 p-3 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto transition-colors duration-300">
-            <span className="text-sm font-bold text-gray-500 dark:text-gray-400 whitespace-nowrap px-2">📅 تصفية بالتاريخ:</span>
-            <input
-              type="date"
-              className="bg-gray-50 dark:bg-gray-900 border-2 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-white rounded-xl px-4 py-2 w-full sm:w-auto outline-none focus:border-blue-500 dark:focus:border-blue-500 transition-colors font-bold cursor-pointer"
-              value={filterDate}
-              onChange={e => setFilterDate(e.target.value)}
-            />
-            {filterDate && (
-              <button
-                className="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 font-bold px-4 py-2 rounded-xl hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors w-full sm:w-auto whitespace-nowrap"
-                onClick={() => setFilterDate("")}
-              >
-                مسح الفلتر ×
-              </button>
-            )}
-          </div>
+          <PeriodFilter period={period} setPeriod={setPeriod} months={months.map((m) => m.month)} />
       </div>
 
       {/* ----------------- كروت الملخص المالي ----------------- */}
@@ -97,7 +100,8 @@ function ProfitsPage() {
           <div className="flex justify-between items-start">
               <div>
                   <h5 className="text-gray-500 dark:text-gray-400 font-bold text-xs uppercase tracking-wider mb-2">إجمالي الإيرادات (المبيعات)</h5>
-                  <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{totalRevenue.toLocaleString()} <span className="text-sm text-blue-400/70">ج</span></p>
+                  <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{summary.revenue.toLocaleString()} <span className="text-sm text-blue-400/70">ج</span></p>
+                  {summary.returned > 0 && <p className="text-xs font-bold text-orange-600 dark:text-orange-400 mt-1">بعد خصم مرتجعات {summary.returned.toLocaleString()} ج</p>}
               </div>
           </div>
         </div>
@@ -107,7 +111,7 @@ function ProfitsPage() {
           <div className="flex justify-between items-start">
               <div>
                   <h5 className="text-gray-500 dark:text-gray-400 font-bold text-xs uppercase tracking-wider mb-2">إجمالي تكلفة البضاعة (رأس المال)</h5>
-                  <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{totalCost.toLocaleString()} <span className="text-sm text-orange-400/70">ج</span></p>
+                  <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{summary.cost.toLocaleString()} <span className="text-sm text-orange-400/70">ج</span></p>
               </div>
           </div>
         </div>
@@ -117,7 +121,7 @@ function ProfitsPage() {
           <div className="flex justify-between items-start">
               <div>
                   <h5 className="text-gray-500 dark:text-gray-400 font-bold text-xs uppercase tracking-wider mb-2">إجمالي الخصومات للعملاء</h5>
-                  <p className="text-2xl font-black text-red-600 dark:text-red-400">{totalDiscount.toLocaleString()} <span className="text-sm text-red-400/70">ج</span></p>
+                  <p className="text-2xl font-black text-red-600 dark:text-red-400">{summary.discount.toLocaleString()} <span className="text-sm text-red-400/70">ج</span></p>
               </div>
           </div>
         </div>
@@ -127,13 +131,15 @@ function ProfitsPage() {
           <div className="absolute top-0 left-0 w-16 h-16 bg-green-500/10 dark:bg-green-500/5 rounded-br-full"></div>
           <div className="flex justify-between items-start relative z-10">
               <div>
-                  <h5 className="text-gray-500 dark:text-gray-400 font-bold text-xs uppercase tracking-wider mb-2">صافي الربح الفعلي</h5>
-                  <p className="text-2xl font-black text-green-600 dark:text-green-400">{totalProfit.toLocaleString()} <span className="text-sm text-green-400/70">ج</span></p>
+                  <h5 className="text-gray-500 dark:text-gray-400 font-bold text-xs uppercase tracking-wider mb-2">ربح المبيعات (قبل المصاريف)</h5>
+                  <p className="text-2xl font-black text-green-600 dark:text-green-400">{summary.profit.toLocaleString()} <span className="text-sm text-green-400/70">ج</span></p>
               </div>
           </div>
         </div>
 
       </div>
+
+      <NetProfit summary={summary} expenseTitles={expensesByTitle(expenses)} visible={expensesVisible} setVisible={setExpensesVisible} />
 
       {(estimatedCount > 0 || incompleteCount > 0) && (
         <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 mb-8 text-sm font-bold text-amber-800 dark:text-amber-400 space-y-1">
@@ -142,12 +148,14 @@ function ProfitsPage() {
         </div>
       )}
 
+      <MonthlyProfits months={months} visible={expensesVisible} onPick={(month) => setPeriod(monthPeriod(month))} />
+
       {/* ----------------- جدول الأوردرات والتفاصيل ----------------- */}
       <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300">
         <div className="p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center">
             <h3 className="text-lg font-black text-gray-800 dark:text-white">سجل العمليات التفصيلي</h3>
             <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 px-3 py-1 rounded-full text-xs font-bold border border-blue-100 dark:border-blue-800/50">
-                {filteredOrders.length} عملية
+                {events.length} عملية
             </span>
         </div>
         
@@ -165,16 +173,16 @@ function ProfitsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-sm">
-              {filteredOrders.length > 0 ? (
-                filteredOrders.map((order, idx) => {
-                  const orderDetails = order.items ? order.items.map(i => i.name).join(" + ") : (order.name || "أوردر");
+              {events.length > 0 ? (
+                events.map((order, idx) => {
+                  const orderDetails = order.items.length > 0 ? order.items.map(i => i.name).join(" + ") : (order.name || "أوردر");
                   
                   return (
                     <tr key={idx} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                       <td className="px-4 py-4 font-sans text-xs text-gray-500 dark:text-gray-400">{order.date}</td>
                       <td className="px-4 py-4 font-bold text-gray-800 dark:text-gray-200">{order.clientName || <span className="text-gray-400 italic">عميل طياري</span>}</td>
                       <td className="px-4 py-4 text-right text-gray-600 dark:text-gray-300 font-medium max-w-[200px] truncate" title={orderDetails}>
-                          {orderDetails}
+                          {order.kind === "return" && <span className="text-orange-600 dark:text-orange-400 font-black">مرتجع: </span>}{orderDetails}
                       </td>
                       <td className="px-4 py-4 text-orange-600 dark:text-orange-400 font-bold">{order.costIncomplete ? "⚠️ " : order.estimated ? "≈ " : ""}{order.cost.toLocaleString()}</td>
                       <td className="px-4 py-4 text-red-500 dark:text-red-400 font-bold">{order.discount.toLocaleString()}</td>
@@ -187,7 +195,7 @@ function ProfitsPage() {
                 <tr>
                   <td colSpan="7" className="text-center text-gray-400 dark:text-gray-500 py-10 font-bold">
                     <span className="text-3xl block mb-2">📭</span>
-                    لا توجد مبيعات في هذا التاريخ
+                    لا توجد مبيعات في الفترة دي
                   </td>
                 </tr>
               )}

@@ -15,6 +15,7 @@ import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../firebaseConfig";
 import { readLedgerForBackup } from "../services/backupService";
 import { localDate } from "../utils/localDate";
+import { getOrderEvents } from "../utils/profitReport";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
@@ -130,11 +131,10 @@ function Dashboard() {
 
     const currentYear = new Date().getFullYear();
     const salesPerMonth = Array(12).fill(0);
-    allOrders.forEach((order) => {
-      const orderDate = new Date(order.date);
-      if (orderDate.getFullYear() === currentYear) {
-        salesPerMonth[orderDate.getMonth()] += parseFloat(order.total) || 0;
-      }
+    // المرتجع بيتخصم من الشهر اللي رجع فيه، زي صفحة الأرباح
+    allOrders.flatMap((order) => getOrderEvents(order, () => undefined)).forEach((event) => {
+      const eventDate = new Date(event.date);
+      if (eventDate.getFullYear() === currentYear) salesPerMonth[eventDate.getMonth()] += event.total;
     });
 
     const topClients = [...clients]
