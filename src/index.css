@@ -5,6 +5,63 @@
 
 
 
-.text-2xl{
-  margin-top: 3rem !important;
+@media (min-width: 768px) {
+  .text-2xl,
+  .md\:text-2xl {
+    margin-top: 3rem !important;
+  }
+}
+
+@media (max-width: 767px) {
+  /* أقل من 16px بيخلي الآيفون يعمل زووم لوحده لما تكتب في الخانة */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* على الموبايل كل صف في الجدول بيبقى كارت، واسم العمود بييجي من data-label على الخلية.
+   الخلية بتاخد عرض الكارت كله، ولتصغيرها استخدم max-md:col-span-* (الكارت 6 أعمدة) */
+@layer components {
+  @media (max-width: 767px) {
+    .mobile-cards {
+      display: block;
+      min-width: 0 !important;
+      white-space: normal !important;
+    }
+    .mobile-cards thead {
+      display: none;
+    }
+    .mobile-cards tbody {
+      display: block;
+    }
+    .mobile-cards tr {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.75rem 0.5rem;
+      padding: 1rem;
+    }
+    .mobile-cards td {
+      display: block;
+      min-width: 0;
+      max-width: none !important;
+      padding: 0 !important;
+      text-align: right !important;
+      white-space: normal !important;
+      overflow-wrap: anywhere;
+    }
+    /* :where عشان كلاسات col-span تقدر تغيّره */
+    :where(.mobile-cards td) {
+      grid-column: 1 / -1;
+    }
+    .mobile-cards td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 0.125rem;
+      font-size: 11px;
+      font-weight: 700;
+      color: #9ca3af;
+    }
+  }
 }

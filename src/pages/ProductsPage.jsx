@@ -8,15 +8,15 @@ import { addStockToProduct, updateProduct } from "../services/productService";
 const TailwindModal = ({ show, onClose, title, children, footer }) => {
     if (!show) return null;
     return (
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[2000] p-4 transition-all duration-300" dir="rtl">
-        <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-transparent dark:border-gray-700 transition-colors duration-300">
-          <div className="flex justify-between items-center p-5 border-b border-gray-100 dark:border-gray-800">
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center z-[2000] sm:p-4 transition-all duration-300" dir="rtl">
+        <div className="bg-white dark:bg-gray-900 rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-transparent dark:border-gray-700 transition-colors duration-300">
+          <div className="flex justify-between items-center p-4 sm:p-5 border-b border-gray-100 dark:border-gray-800">
             <h2 className="text-xl font-black text-gray-800 dark:text-white">{title}</h2>
-            <button onClick={onClose} className="text-gray-400 hover:text-red-500 dark:hover:text-red-400 text-2xl font-bold bg-gray-100 dark:bg-gray-800 w-8 h-8 rounded-full flex items-center justify-center pb-1 transition-colors">&times;</button>
+            <button onClick={onClose} className="text-gray-400 hover:text-red-500 dark:hover:text-red-400 text-2xl font-bold bg-gray-100 dark:bg-gray-800 w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center pb-1 transition-colors">&times;</button>
           </div>
-          <div className="p-6 overflow-y-auto flex-1 text-right custom-scrollbar">{children}</div>
+          <div className="p-4 sm:p-6 overflow-y-auto flex-1 text-right custom-scrollbar">{children}</div>
           {footer && (
-            <div className="flex justify-end p-5 border-t border-gray-100 dark:border-gray-800 gap-3 bg-gray-50 dark:bg-gray-900/50 rounded-b-2xl">
+            <div className="flex justify-end p-4 sm:p-5 border-t border-gray-100 dark:border-gray-800 gap-3 bg-gray-50 dark:bg-gray-900/50 sm:rounded-b-2xl">
               {footer}
             </div>
           )}
@@ -196,18 +196,18 @@ function ProductsPage() {
   return (
     <div className="p-4 md:p-8 min-h-screen transition-colors duration-300 bg-gray-50/50 dark:bg-gray-900 text-right" dir="rtl">
       
-      <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 mt-2">
+      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center mb-4 md:mb-8 gap-4 mt-2">
           <div>
             <h1 className="text-3xl font-black text-gray-800 dark:text-white tracking-tight">المخزون <span className="text-blue-600 dark:text-blue-500">والبضاعة</span></h1>
             <p className="text-sm text-gray-500 dark:text-gray-400 font-bold mt-1">إدارة المنتجات والتسعير</p>
           </div>
-          <button onClick={() => openModal()} className="bg-blue-600 dark:bg-blue-600 text-white px-6 py-2.5 rounded-xl font-bold shadow-lg shadow-blue-500/30 text-sm hover:bg-blue-700 transition-all whitespace-nowrap">
+          <button onClick={() => openModal()} className="bg-blue-600 dark:bg-blue-600 text-white max-md:w-full px-6 py-3 md:py-2.5 rounded-xl font-bold shadow-lg shadow-blue-500/30 text-sm hover:bg-blue-700 transition-all whitespace-nowrap">
             + إضافة منتج جديد
           </button>
       </div>
 
       {lowStockCount > 0 && (
-        <div className="bg-red-50 dark:bg-red-900/20 border-r-4 border-red-500 dark:border-red-500 text-red-700 dark:text-red-400 p-4 rounded-2xl mb-8 shadow-sm flex items-center gap-4 transition-colors duration-300">
+        <div className="bg-red-50 dark:bg-red-900/20 border-r-4 border-red-500 dark:border-red-500 text-red-700 dark:text-red-400 p-4 rounded-2xl mb-4 md:mb-8 shadow-sm flex items-center gap-4 transition-colors duration-300">
             <span className="text-3xl animate-bounce">⚠️</span>
             <div>
                 <p className="font-black text-lg mb-1">تنبيه هام بالنواقص!</p>
@@ -217,18 +217,18 @@ function ProductsPage() {
       )}
 
       {/* ── بانر ملخص المخزون ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <div className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 border-r-4 border-r-orange-500 rounded-2xl p-5 shadow-sm hover:-translate-y-1 transition-all duration-300">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4 mb-4 md:mb-6">
+        <div className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 border-r-4 border-r-orange-500 rounded-2xl p-4 md:p-5 shadow-sm hover:-translate-y-1 transition-all duration-300">
           <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 dark:text-gray-500 mb-1">إجمالي البضاعة بالجملة</p>
           <p className="text-xl font-black text-orange-600 dark:text-orange-400">{totalWholesale.toLocaleString()} <span className="text-sm">ج</span></p>
           <p className="text-[10px] text-gray-400 dark:text-gray-500 font-bold mt-1">يعني البضاعة دي كلفتك</p>
         </div>
-        <div className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 border-r-4 border-r-green-500 rounded-2xl p-5 shadow-sm hover:-translate-y-1 transition-all duration-300">
+        <div className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 border-r-4 border-r-green-500 rounded-2xl p-4 md:p-5 shadow-sm hover:-translate-y-1 transition-all duration-300">
           <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 dark:text-gray-500 mb-1">لو بعتها كلها بسعر البيع</p>
           <p className="text-xl font-black text-green-600 dark:text-green-400">{totalSelling.toLocaleString()} <span className="text-sm">ج</span></p>
           <p className="text-[10px] text-gray-400 dark:text-gray-500 font-bold mt-1">الإيراد المتوقع لو باعت كل حاجة</p>
         </div>
-        <div className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 border-r-4 border-r-blue-500 rounded-2xl p-5 shadow-sm hover:-translate-y-1 transition-all duration-300">
+        <div className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 border-r-4 border-r-blue-500 rounded-2xl p-4 md:p-5 shadow-sm hover:-translate-y-1 transition-all duration-300">
           <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 dark:text-gray-500 mb-1">الربح المتوقع</p>
           <p className="text-xl font-black text-blue-600 dark:text-blue-400">{expectedProfit.toLocaleString()} <span className="text-sm">ج</span></p>
           <p className="text-[10px] text-gray-400 dark:text-gray-500 font-bold mt-1">سعر البيع − سعر الجملة</p>
@@ -247,7 +247,7 @@ function ProductsPage() {
 
       <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300">
         <div className="overflow-x-auto custom-scrollbar">
-            <table className="w-full text-right border-collapse min-w-[700px]">
+            <table className="mobile-cards w-full text-right border-collapse min-w-[700px]">
             <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 text-[11px] uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
                 <tr>
                 <th className="p-4 font-bold">التسلسل</th>
@@ -269,11 +269,11 @@ function ProductsPage() {
                 ) : (
                     filteredProducts.map((p) => (
                     <tr key={p.id} className={`transition-colors ${p.stock <= 2 ? 'bg-red-50/50 dark:bg-red-900/10 hover:bg-red-100/50 dark:hover:bg-red-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'}`}>
-                        <td className="p-4 font-sans font-bold text-gray-400 dark:text-gray-500">#{p.serial}</td>
-                        <td className="p-4 font-bold text-gray-800 dark:text-gray-200">{p.name}</td>
-                        <td className="p-4 font-bold text-orange-600 dark:text-orange-400">{p.wholesalePrice} ج</td>
-                        <td className="p-4 font-black text-green-600 dark:text-green-400">{p.sellingPrice} ج</td>
-                        <td className="p-4">
+                        <td className="max-md:col-span-1 p-4 font-sans font-bold text-gray-400 dark:text-gray-500">#{p.serial}</td>
+                        <td className="max-md:col-span-5 max-md:text-base p-4 font-bold text-gray-800 dark:text-gray-200">{p.name}</td>
+                        <td data-label="سعر الجملة" className="max-md:col-span-2 p-4 font-bold text-orange-600 dark:text-orange-400">{p.wholesalePrice} ج</td>
+                        <td data-label="سعر البيع" className="max-md:col-span-2 p-4 font-black text-green-600 dark:text-green-400">{p.sellingPrice} ج</td>
+                        <td data-label="الكمية" className="max-md:col-span-2 p-4">
                         <span className={`px-3 py-1.5 rounded-lg text-xs font-black shadow-sm border ${
                             p.stock <= 0 
                             ? 'bg-red-600 border-red-600 text-white' 
@@ -284,9 +284,9 @@ function ProductsPage() {
                             {p.stock} حبة
                         </span>
                         </td>
-                        <td className="p-4 flex justify-center gap-2">
-                        <button onClick={() => openModal(p)} className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-gray-200 dark:hover:bg-gray-600 transition-all">تعديل</button>
-                        <button onClick={() => deleteProduct(p.id, p.name)} className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-red-100 dark:hover:bg-red-900/40 transition-all">حذف</button>
+                        <td className="p-4 flex max-md:!flex max-md:flex-wrap justify-center gap-2">
+                        <button onClick={() => openModal(p)} className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 max-md:flex-1 px-4 py-1.5 max-md:py-2.5 rounded-lg text-xs font-bold hover:bg-gray-200 dark:hover:bg-gray-600 transition-all">تعديل</button>
+                        <button onClick={() => deleteProduct(p.id, p.name)} className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 max-md:flex-1 px-4 py-1.5 max-md:py-2.5 rounded-lg text-xs font-bold hover:bg-red-100 dark:hover:bg-red-900/40 transition-all">حذف</button>
                         </td>
                     </tr>
                     ))
@@ -309,7 +309,7 @@ function ProductsPage() {
               <input className="w-full border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 rounded-xl outline-none font-black text-gray-800 dark:text-white focus:border-blue-500 dark:focus:border-blue-500 transition-colors" value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} placeholder="مثال: جراب أيفون 13" />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-4 border-t dark:border-gray-800 pt-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t dark:border-gray-800 pt-5">
             <div>
               <label className="text-[10px] uppercase tracking-wider font-bold text-orange-600 dark:text-orange-400 mb-1.5 block">سعر الجملة</label>
               <input type="number" className="w-full border-2 border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 rounded-xl outline-none text-center font-bold text-gray-800 dark:text-gray-200 focus:border-orange-400 transition-colors" value={productForm.wholesalePrice} onChange={(e) => setProductForm({ ...productForm, wholesalePrice: e.target.value })} />

@@ -237,14 +237,14 @@ function Dashboard() {
       )}
 
       {/* الهيدر */}
-      <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 mt-4">
+      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center mb-4 md:mb-8 gap-4 md:mt-4">
         <div>
           <h2 className="text-3xl font-black text-gray-800 dark:text-white tracking-tight transition-colors">لوحة التحكم</h2>
           <p className="text-sm text-gray-500 dark:text-gray-400 font-bold mt-1 transition-colors">ملخص مالي وإحصائي لحركة المحل</p>
         </div>
         <button
           onClick={handleExport}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all shadow-sm ${
+          className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all shadow-sm ${
             exportSuccess
               ? "bg-green-500 text-white"
               : "bg-gray-800 dark:bg-gray-700 hover:bg-gray-700 dark:hover:bg-gray-600 text-white"
@@ -255,30 +255,30 @@ function Dashboard() {
       </div>
 
       {/* الكروت */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4 mb-4 md:mb-8">
 
         {/* المبيعات */}
-        <div className="xl:col-span-2 bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 border-r-4 border-r-blue-500 hover:-translate-y-1 transition-all duration-300">
+        <div className="max-md:col-span-2 xl:col-span-2 bg-white dark:bg-gray-800 p-4 md:p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 border-r-4 border-r-blue-500 hover:-translate-y-1 transition-all duration-300">
           <h5 className="text-gray-500 dark:text-gray-400 font-bold text-xs uppercase tracking-wider mb-2">حجم العمل (المبيعات)</h5>
-          <p className="text-2xl font-black text-gray-800 dark:text-white">{stats.totalRevenue.toLocaleString()} <span className="text-sm text-gray-400">ج</span></p>
+          <p className="text-xl md:text-2xl font-black text-gray-800 dark:text-white">{stats.totalRevenue.toLocaleString()} <span className="text-sm text-gray-400">ج</span></p>
         </div>
 
         {/* المحصل */}
-        <div className="xl:col-span-2 bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 border-r-4 border-r-green-500 hover:-translate-y-1 transition-all duration-300">
+        <div className="xl:col-span-2 bg-white dark:bg-gray-800 p-4 md:p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 border-r-4 border-r-green-500 hover:-translate-y-1 transition-all duration-300">
           <h5 className="text-gray-500 dark:text-gray-400 font-bold text-xs uppercase tracking-wider mb-2">المحصل بالخزينة</h5>
-          <p className="text-2xl font-black text-green-600 dark:text-green-400">{stats.totalCollected.toLocaleString()} <span className="text-sm text-green-400/70">ج</span></p>
+          <p className="text-xl md:text-2xl font-black text-green-600 dark:text-green-400">{stats.totalCollected.toLocaleString()} <span className="text-sm text-green-400/70">ج</span></p>
         </div>
 
         {/* الديون */}
-        <div className="xl:col-span-2 bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 border-r-4 border-r-red-500 hover:-translate-y-1 transition-all duration-300">
+        <div className="xl:col-span-2 bg-white dark:bg-gray-800 p-4 md:p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 border-r-4 border-r-red-500 hover:-translate-y-1 transition-all duration-300">
           <h5 className="text-gray-500 dark:text-gray-400 font-bold text-xs uppercase tracking-wider mb-2">ديون بالسوق (للمحل)</h5>
-          <p className="text-2xl font-black text-red-600 dark:text-red-400">{stats.totalDebts.toLocaleString()} <span className="text-sm text-red-400/70">ج</span></p>
+          <p className="text-xl md:text-2xl font-black text-red-600 dark:text-red-400">{stats.totalDebts.toLocaleString()} <span className="text-sm text-red-400/70">ج</span></p>
         </div>
 
         {/* العملاء والأوردرات */}
-        <div className="xl:col-span-3 bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 border-r-4 border-r-purple-500 hover:-translate-y-1 transition-all duration-300">
+        <div className="max-md:col-span-2 xl:col-span-3 bg-white dark:bg-gray-800 p-4 md:p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 border-r-4 border-r-purple-500 hover:-translate-y-1 transition-all duration-300">
           <h5 className="text-gray-500 dark:text-gray-400 font-bold text-xs uppercase tracking-wider mb-2">عملاء / أوردرات</h5>
-          <p className="text-2xl font-black text-gray-800 dark:text-white">
+          <p className="text-xl md:text-2xl font-black text-gray-800 dark:text-white">
             {stats.totalClients} <span className="text-sm font-bold text-gray-400">عميل</span>
             <span className="text-purple-300 dark:text-purple-600/50 mx-2">|</span>
             {stats.totalOrders} <span className="text-sm font-bold text-gray-400">فاتورة</span>
@@ -286,29 +286,29 @@ function Dashboard() {
         </div>
 
         {/* قيمة المخزون */}
-        <div className="xl:col-span-3 bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 border-r-4 border-r-orange-500 hover:-translate-y-1 transition-all duration-300">
+        <div className="max-md:col-span-2 xl:col-span-3 bg-white dark:bg-gray-800 p-4 md:p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 border-r-4 border-r-orange-500 hover:-translate-y-1 transition-all duration-300">
           <h5 className="text-gray-500 dark:text-gray-400 font-bold text-xs uppercase tracking-wider mb-2">قيمة المخزون الحالية</h5>
-          <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{stats.totalInventoryValue.toLocaleString()} <span className="text-sm text-orange-400/70">ج</span></p>
+          <p className="text-xl md:text-2xl font-black text-orange-600 dark:text-orange-400">{stats.totalInventoryValue.toLocaleString()} <span className="text-sm text-orange-400/70">ج</span></p>
           <p className="text-[10px] text-gray-400 dark:text-gray-500 font-bold mt-1">سعر الجملة × الكمية</p>
         </div>
 
       </div>
 
-      <div className="mt-2 grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="mt-2 grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
 
         {/* المخطط البياني */}
-        <div className="lg:col-span-2 bg-white dark:bg-gray-800 shadow-sm border border-gray-100 dark:border-gray-700 rounded-2xl p-6 transition-colors duration-300">
+        <div className="lg:col-span-2 bg-white dark:bg-gray-800 shadow-sm border border-gray-100 dark:border-gray-700 rounded-2xl p-4 md:p-6 transition-colors duration-300">
           <div className="flex justify-between items-center mb-6">
             <h5 className="text-lg font-black text-gray-800 dark:text-white">مؤشر المبيعات الشهري</h5>
             <span className="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100 dark:border-indigo-800/50">عام {stats.currentYear}</span>
           </div>
-          <div className="h-[350px]">
+          <div className="h-[260px] md:h-[350px]">
             <Line data={salesData} options={salesOptions} />
           </div>
         </div>
 
         {/* أفضل العملاء */}
-        <div className="bg-white dark:bg-gray-800 shadow-sm border border-gray-100 dark:border-gray-700 rounded-2xl p-6 flex flex-col transition-colors duration-300">
+        <div className="bg-white dark:bg-gray-800 shadow-sm border border-gray-100 dark:border-gray-700 rounded-2xl p-4 md:p-6 flex flex-col transition-colors duration-300">
           <h5 className="text-lg font-black mb-6 text-gray-800 dark:text-white flex items-center gap-2">⭐ أفضل العملاء (Top 5)</h5>
           <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar">
             <ul className="space-y-3">

@@ -1,5 +1,5 @@
 // Sidebar.js
-import React from "react";
+import React, { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   FaHome,
@@ -13,8 +13,16 @@ import {
   FaBook,
 } from "react-icons/fa";
 
-function Sidebar({ open, setOpen }) {
+// على الموبايل القائمة بتفتح فوق الصفحة من زرار الشريط العلوي، ومن مقاس md ثابتة على الجنب
+function Sidebar({ open, onClose }) {
   const location = useLocation();
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   const userData = JSON.parse(localStorage.getItem("userData")) || {};
   const isAdmin = userData?.role === "super_admin";
@@ -35,31 +43,31 @@ function Sidebar({ open, setOpen }) {
     : allLinks.filter(link => permissions.includes(link.key));
 
   return (
-    <div
+    <>
+    {open && (
+      <div
+        data-testid="menu-backdrop"
+        className="md:hidden fixed inset-x-0 bottom-0 top-[57px] z-[1035] bg-black/50"
+        onClick={onClose}
+      />
+    )}
+    <aside
+      id="main-menu"
       className={`
-        fixed top-[57px] left-0 h-[calc(100vh-57px)]
+        fixed top-[57px] bottom-0 left-0 w-[260px] md:w-[220px]
         bg-[#f5f5dc] dark:bg-gray-900 text-black dark:text-gray-200 
         shadow-md dark:shadow-none dark:border-r dark:border-gray-800
         transition-all duration-300 z-[1040]
-        ${open ? "w-[220px]" : "w-[60px]"}
-        md:w-[220px]
+        ${open ? "" : "max-md:invisible max-md:-translate-x-full"}
       `}
       dir="rtl"
     >
-      <div className="flex flex-col h-full py-4">
+      <div className="flex flex-col h-full py-4 overflow-y-auto">
 
         {/* Header */}
-        <div className="flex items-center justify-between px-4 mb-6">
-          <h3 className={`font-black text-gray-800 dark:text-white tracking-wide transition-all ${open ? "block" : "hidden md:block"}`}>
-            لوحة التحكم
-          </h3>
-          <button
-            className="md:hidden p-1.5 rounded-lg bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors"
-            onClick={() => setOpen(!open)}
-          >
-            {open ? "×" : "☰"}
-          </button>
-        </div>
+        <h3 className="px-4 mb-6 font-black text-gray-800 dark:text-white tracking-wide">
+          لوحة التحكم
+        </h3>
 
         {/* Links */}
         <ul className="flex flex-col px-3 gap-1">
@@ -70,6 +78,7 @@ function Sidebar({ open, setOpen }) {
             return (
               <li key={idx}>
                 <Link
+                  onClick={onClose}
                   to={item.to}
                   className={`
                     flex items-center gap-3 px-3 py-3 rounded-xl transition-all font-bold text-sm
@@ -82,7 +91,7 @@ function Sidebar({ open, setOpen }) {
                   <span className={`${isActive ? "text-white" : "text-gray-500 dark:text-gray-400"}`}>
                     {item.icon}
                   </span>
-                  <span className={`${open ? "inline" : "hidden md:inline"}`}>
+                  <span>
                     {item.label}
                   </span>
                 </Link>
@@ -95,6 +104,7 @@ function Sidebar({ open, setOpen }) {
             <>
               <li className="mt-4 pt-4 border-t border-gray-300 dark:border-gray-800">
                 <Link
+                  onClick={onClose}
                   to="/users-admin"
                   className={`
                     flex items-center gap-3 px-3 py-3 rounded-xl transition-all font-bold text-sm
@@ -107,7 +117,7 @@ function Sidebar({ open, setOpen }) {
                   <span className={`${location.pathname === "/users-admin" ? "text-white" : "text-purple-500"}`}>
                     <FaUserShield size={18} />
                   </span>
-                  <span className={`${open ? "inline" : "hidden md:inline"}`}>
+                  <span>
                     إدارة المستخدمين
                   </span>
                 </Link>
@@ -115,6 +125,7 @@ function Sidebar({ open, setOpen }) {
 
               <li>
                 <Link
+                  onClick={onClose}
                   to="/restore"
                   className={`
                     flex items-center gap-3 px-3 py-3 rounded-xl transition-all font-bold text-sm
@@ -127,7 +138,7 @@ function Sidebar({ open, setOpen }) {
                   <span className={`${location.pathname === "/restore" ? "text-white" : "text-amber-500"}`}>
                     <FaCloudDownloadAlt size={18} />
                   </span>
-                  <span className={`${open ? "inline" : "hidden md:inline"}`}>
+                  <span>
                     استرجاع البيانات
                   </span>
                 </Link>
@@ -136,7 +147,8 @@ function Sidebar({ open, setOpen }) {
           )}
         </ul>
       </div>
-    </div>
+    </aside>
+    </>
   );
 }
 
