@@ -192,7 +192,7 @@ function UsersAdminPage() {
   return (
     <div className="p-4 md:p-8 min-h-screen transition-colors duration-300 bg-gray-50/50 dark:bg-gray-900 text-right" dir="rtl">
       
-      <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 mt-2">
+      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center mb-4 md:mb-8 gap-4 mt-2">
           <div>
             <h1 className="text-3xl font-black text-gray-800 dark:text-white tracking-tight">إدارة المستخدمين </h1>
             <p className="text-sm text-gray-500 dark:text-gray-400 font-bold mt-1">التحكم في حسابات الموظفين وصلاحيات الوصول</p>
@@ -202,7 +202,7 @@ function UsersAdminPage() {
       {/* ================= FORM ================= */}
       <form
         onSubmit={editingUser ? updateUser : addUser}
-        className="bg-white dark:bg-gray-800 p-6 md:p-8 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 mb-8 transition-colors duration-300"
+        className="bg-white dark:bg-gray-800 p-4 md:p-8 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 mb-4 md:mb-8 transition-colors duration-300"
       >
         <div className="flex items-center gap-3 mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
             <span className="bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 p-2 rounded-lg">
@@ -239,7 +239,7 @@ function UsersAdminPage() {
             />
         </div>
 
-        <div className="bg-gray-50 dark:bg-gray-900/50 p-5 rounded-2xl border border-gray-100 dark:border-gray-700 mb-8">
+        <div className="bg-gray-50 dark:bg-gray-900/50 p-4 md:p-5 rounded-2xl border border-gray-100 dark:border-gray-700 mb-6 md:mb-8">
             <p className="font-black mb-4 text-gray-800 dark:text-gray-200">الصلاحيات الممنوحة:</p>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                 {permissionsList.map((perm) => (
@@ -259,7 +259,7 @@ function UsersAdminPage() {
         </div>
 
         <div className="flex gap-3">
-            <button className="bg-purple-600 hover:bg-purple-700 text-white font-bold px-8 py-3 rounded-xl shadow-lg shadow-purple-500/30 transition-all text-sm">
+            <button className="bg-purple-600 hover:bg-purple-700 text-white font-bold max-md:flex-1 px-8 max-md:px-4 py-3 rounded-xl shadow-lg shadow-purple-500/30 transition-all text-sm">
                 {editingUser ? "حفظ التعديلات" : "+ إضافة المستخدم"}
             </button>
             {editingUser && (
@@ -288,7 +288,7 @@ function UsersAdminPage() {
       {/* ================= TABLE ================= */}
       <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300">
         <div className="overflow-x-auto custom-scrollbar">
-            <table className="w-full text-center whitespace-nowrap">
+            <table className="mobile-cards w-full text-center whitespace-nowrap">
             <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 text-[11px] uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
                 <tr>
                 <th className="p-4 font-bold">اسم الموظف</th>
@@ -310,9 +310,9 @@ function UsersAdminPage() {
                         {user.name}
                         {user.role === "super_admin" && <span className="ml-2 text-[10px] bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 px-2 py-0.5 rounded font-black">مدير نظام</span>}
                         </td>
-                        <td className="p-4 text-gray-500 dark:text-gray-400 font-sans">{user.email}</td>
-                        <td className="p-4 text-xs">
-                        <div className="flex flex-wrap justify-center gap-1.5">
+                        <td data-label="البريد الإلكتروني" className="p-4 text-gray-500 dark:text-gray-400 font-sans">{user.email}</td>
+                        <td data-label="الصلاحيات" className="p-4 text-xs">
+                        <div className="flex flex-wrap justify-center max-md:justify-start gap-1.5">
                             {user.role === "super_admin" ? (
                                 <span className="bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-900 px-3 py-1 rounded-lg font-bold">كل الصلاحيات</span>
                             ) : (
@@ -327,19 +327,19 @@ function UsersAdminPage() {
                             )}
                         </div>
                         </td>
-                        <td className="p-4">
+                        <td className="max-md:col-span-3 p-4">
                         <button
                             onClick={() => editUser(user)}
-                            className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-1.5 rounded-xl text-xs font-bold hover:bg-gray-200 dark:hover:bg-gray-600 transition-all"
+                            className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 max-md:w-full px-4 py-1.5 max-md:py-2.5 rounded-xl text-xs font-bold hover:bg-gray-200 dark:hover:bg-gray-600 transition-all"
                         >
                             تعديل
                         </button>
                         </td>
-                        <td className="p-4">
+                        <td className="max-md:col-span-3 p-4">
                         <button
                             onClick={() => deleteUser(user.id)}
                             disabled={user.role === "super_admin"}
-                            className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all ${user.role === "super_admin" ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed' : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40'}`}
+                            className={`max-md:w-full px-4 py-1.5 max-md:py-2.5 rounded-xl text-xs font-bold transition-all ${user.role === "super_admin" ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed' : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40'}`}
                         >
                             حذف
                         </button>

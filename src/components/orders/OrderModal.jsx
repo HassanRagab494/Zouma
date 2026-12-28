@@ -49,10 +49,10 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
   };
 
   const footer = (
-    <div className="flex gap-3 w-full font-bold">
+    <div className="flex flex-wrap gap-2 sm:gap-3 w-full font-bold">
       <button onClick={handlePrint} className="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-4 py-3 rounded-xl flex-1 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all text-sm">طباعة 🖨️</button>
       <button onClick={handleDownloadImage} className="bg-gray-800 dark:bg-gray-600 text-white px-4 py-3 rounded-xl flex-1 hover:bg-black dark:hover:bg-gray-500 transition-all text-sm">تحميل 📸</button>
-      <button onClick={onSave} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 rounded-xl flex-[2] shadow-md transition-all text-sm">حفظ الفاتورة ✅</button>
+      <button onClick={onSave} className="bg-blue-600 hover:bg-blue-700 text-white max-sm:order-first px-4 py-3 rounded-xl basis-full sm:basis-0 sm:flex-[2] shadow-md transition-all text-sm">حفظ الفاتورة ✅</button>
     </div>
   );
 
@@ -63,7 +63,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
         {/* حالة الأوردر */}
         <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-2xl border border-gray-100 dark:border-gray-700 text-center">
           <label className="text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-3 block uppercase tracking-widest">تحديد حالة الأوردر الحالية</label>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {Object.entries(ORDER_STATUSES).map(([key, info]) => (
               <button
                 key={key}
@@ -81,11 +81,11 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
         </div>
 
         {/* قائمة الأصناف */}
-        <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm">
+        <div className="bg-white dark:bg-gray-800 p-3 sm:p-5 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm">
           <div className="flex justify-between items-center mb-5 border-b dark:border-gray-700 pb-3">
             <button
               onClick={() => setOrderForm((prev) => ({ ...prev, items: [...prev.items, { productId: "", name: "", price: "", qty: 1, searchQuery: "", showDropdown: false }] }))}
-              className="bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-200 dark:hover:bg-blue-900/50 px-4 py-1.5 rounded-lg text-sm font-black transition-colors"
+              className="bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-200 dark:hover:bg-blue-900/50 px-4 py-2.5 sm:py-1.5 rounded-lg text-sm font-black transition-colors"
             >
               + صنف آخر
             </button>
@@ -93,10 +93,10 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
           </div>
 
           {orderForm.items.map((item, idx) => (
-            <div key={idx} className="flex gap-2 mb-3 items-start relative bg-gray-50 dark:bg-gray-900/50 p-2 rounded-xl border border-gray-100 dark:border-gray-800">
+            <div key={idx} className="flex flex-wrap sm:flex-nowrap gap-2 mb-3 items-end sm:items-start relative bg-gray-50 dark:bg-gray-900/50 p-2 rounded-xl border border-gray-100 dark:border-gray-800">
 
               {/* البحث عن الصنف */}
-              <div className="flex-[3] relative">
+              <div className="basis-full sm:basis-0 sm:flex-[3] relative">
                 <input
                   type="text"
                   className="w-full border-2 border-gray-200 dark:border-gray-700 p-2.5 rounded-lg text-sm text-right outline-none bg-white dark:bg-gray-800 font-bold text-gray-800 dark:text-gray-100 focus:border-blue-500 transition-colors"
@@ -180,7 +180,8 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
               </div>
 
               {/* الكمية */}
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
+                <span className="sm:hidden block text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1">الكمية</span>
                 <input
                   type="number"
                   min="1"
@@ -200,7 +201,8 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
               </div>
 
               {/* السعر */}
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
+                <span className="sm:hidden block text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1">السعر</span>
                 <input
                   type="number"
                   className="w-full border-2 border-gray-200 dark:border-gray-700 p-2.5 rounded-lg text-sm text-center outline-none bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 font-black focus:border-blue-500"
@@ -217,7 +219,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
               {orderForm.items.length > 1 && (
                 <button
                   onClick={() => setOrderForm((p) => ({ ...p, items: p.items.filter((_, i) => i !== idx) }))}
-                  className="text-red-400 hover:text-red-600 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40 px-2 py-2.5 rounded-lg text-xs font-bold transition-colors"
+                  className="text-red-400 hover:text-red-600 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40 px-2 max-sm:px-3 py-2.5 max-sm:py-3.5 rounded-lg text-xs font-bold transition-colors"
                 >
                   🗑️
                 </button>
@@ -249,7 +251,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
             </button>
 
             <div className="w-full flex gap-3 mt-1">
-              <div className="flex-1 bg-gray-50 dark:bg-gray-900/50 p-2 rounded-xl border border-gray-100 dark:border-gray-700">
+              <div className="flex-1 min-w-0 flex flex-col justify-between bg-gray-50 dark:bg-gray-900/50 p-2 rounded-xl border border-gray-100 dark:border-gray-700">
                 <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 block text-right pr-1 mb-1">نسبة الخصم اليدوي %</label>
                 <input
                   type="number"
@@ -258,7 +260,7 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
                   onChange={(e) => setOrderForm({ ...orderForm, discountPercentage: e.target.value })}
                 />
               </div>
-              <div className="flex-1 bg-green-50 dark:bg-green-900/10 p-2 rounded-xl border border-green-100 dark:border-green-900/30">
+              <div className="flex-1 min-w-0 flex flex-col justify-between bg-green-50 dark:bg-green-900/10 p-2 rounded-xl border border-green-100 dark:border-green-900/30">
                 <label className="text-[10px] font-bold text-green-600 dark:text-green-500 block text-right pr-1 mb-1">إجمالي المدفوع من العميل (كاش)</label>
                 <input
                   type="number"

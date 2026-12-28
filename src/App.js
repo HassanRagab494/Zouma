@@ -1,5 +1,5 @@
 // App.js
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -27,22 +27,18 @@ function LayoutWrapper({ children }) {
   const location = useLocation();
   const hideLayout = location.pathname === "/login";
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // القائمة على الموبايل بس، على الكمبيوتر ظاهرة دايماً
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   return (
     <div className="flex min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
-      {!hideLayout && <Sidebar open={sidebarOpen} setOpen={setSidebarOpen} />}
+      {!hideLayout && <Sidebar open={menuOpen} onClose={closeMenu} />}
       <div
-        className={`flex-grow transition-all duration-300 ${
-          !hideLayout && sidebarOpen
-            ? "ml-[220px]"
-            : !hideLayout && !sidebarOpen
-            ? "ml-[60px]"
-            : "ml-0"
-        }`}
+        className={`flex-grow min-w-0 ${hideLayout ? "" : "md:ml-[220px]"}`}
       >
-        {!hideLayout && <Navbar />}
-        <div className="p-4">{children}</div>
+        {!hideLayout && <Navbar menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((open) => !open)} />}
+        <div className="md:p-4">{children}</div>
       </div>
     </div>
   );
