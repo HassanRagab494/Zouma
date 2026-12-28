@@ -295,7 +295,7 @@ const lines = targets
                       {client.name || "—"}
                     </span>
                     {client.code && (
-                      <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-500 dark:text-blue-400 text-[9px] font-black px-1.5 py-0.5 rounded border border-blue-100 dark:border-blue-800/40 shrink-0">
+                      <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-500 dark:text-blue-400 text-xs font-black px-1.5 py-0.5 rounded border border-blue-100 dark:border-blue-800/40 shrink-0">
                         #{client.code}
                       </span>
                     )}
@@ -307,17 +307,17 @@ const lines = targets
                   {/* Last order */}
                   {lastOrder ? (
                     <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[10px] bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-800/30 px-2 py-0.5 rounded-lg font-black">
+                      <span className="text-xs bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-800/30 px-2 py-0.5 rounded-lg font-black">
                         🕒 آخر طلب: {lastOrder.date || "—"}
                       </span>
                       {lastOrder.items && (
-                        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-bold truncate max-w-[160px]">
+                        <span className="text-xs text-gray-400 dark:text-gray-500 font-bold truncate max-w-[160px]">
                           {lastOrder.items.map((i) => i.name).join(" + ")}
                         </span>
                       )}
                     </div>
                   ) : (
-                    <span className="text-[10px] text-gray-300 dark:text-gray-600 font-bold mt-1 block">لا يوجد طلبات</span>
+                    <span className="text-xs text-gray-300 dark:text-gray-600 font-bold mt-1 block">لا يوجد طلبات</span>
                   )}
                 </div>
 
@@ -326,7 +326,7 @@ const lines = targets
                   <span className="text-xs font-black text-green-600 dark:text-green-400">
                     {total.toLocaleString()} ج
                   </span>
-                  <span className="text-[10px] text-gray-400 dark:text-gray-500 font-bold">
+                  <span className="text-xs text-gray-400 dark:text-gray-500 font-bold">
                     {ordersCount} أوردر
                   </span>
                 </div>

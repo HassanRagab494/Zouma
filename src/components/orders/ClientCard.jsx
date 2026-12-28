@@ -1,10 +1,16 @@
 import React from "react";
 import OrderRow from "./OrderRow";
 
-const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditClient, onDeleteClient, onNewOrder, onEditOrder, onDeleteOrder, onUpdateStatus, onShowNotes, onReturnOrder, onSendInvoice, onSendReminder }) => {
+const ClientCard = ({ client, statusFilter, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditClient, onDeleteClient, onNewOrder, onEditOrder, onDeleteOrder, onUpdateStatus, onShowNotes, onReturnOrder, onSendInvoice, onSendReminder }) => {
   const totalSpent = client.orders?.reduce((s, o) => s + (parseFloat(o.total) || 0), 0) || 0;
   const totalPaid  = client.orders?.reduce((s, o) => s + (parseFloat(o.paidAmount) || 0), 0) || 0;
   const totalDebt  = (totalSpent - totalPaid).toFixed(2);
+
+  // الترتيب الأصلي لازم يفضل مع كل أوردر، لأن التعديل والحذف بيستخدموه
+  const visibleOrders = (client.orders || [])
+    .map((order, originalIndex) => ({ order, originalIndex }))
+    .filter(({ order }) => statusFilter === "ALL" || (order.status || "NEW") === statusFilter)
+    .reverse();
 
   const has10Percent = client.orders?.some((o) => parseFloat(o.discountPercentage) === 10);
   const has5Percent  = client.orders?.some((o) => parseFloat(o.discountPercentage) === 5);
@@ -21,7 +27,7 @@ const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditCl
               {has10Percent && <span title="ميدالية ذهبية 10%" className="mr-2 text-xl">🥇</span>}
               {has5Percent && !has10Percent && <span title="ميدالية فضية 5%" className="mr-2 text-xl">🥈</span>}
             </h2>
-            <span className="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 px-2.5 py-0.5 rounded-md text-[10px] font-black border border-blue-200 dark:border-blue-800/50">
+            <span className="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 px-2.5 py-0.5 rounded-md text-xs font-black border border-blue-200 dark:border-blue-800/50">
               #{client.clientCode}
             </span>
           </div>
@@ -76,16 +82,16 @@ const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditCl
         {/* الإحصائيات والأزرار */}
         <div className="flex max-md:flex-wrap items-center gap-4 w-full md:w-auto">
           <div className="text-right md:text-left max-md:flex-1 border-l pl-4 border-gray-200 dark:border-gray-700 font-bold">
-            <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-widest">المسحوبات</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500 uppercase tracking-widest">المسحوبات</p>
             <p className="text-base font-black text-blue-600 dark:text-blue-400">{totalSpent.toLocaleString()} ج</p>
           </div>
           <div className="text-right md:text-left max-md:flex-1 border-l pl-4 border-gray-200 dark:border-gray-700 font-bold">
-            <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-widest">المتبقي الكلي</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500 uppercase tracking-widest">المتبقي الكلي</p>
             <p className={`text-base font-black ${parseFloat(totalDebt) > 0 ? "text-red-600 dark:text-red-400" : "text-gray-400 dark:text-gray-500"}`}>
               {Number(totalDebt).toLocaleString()} ج
             </p>
             {parseFloat(totalDebt) > 0 && (
-              <button onClick={() => onSendReminder(client)} className="mt-1 text-[11px] font-black text-green-600 dark:text-green-400 hover:underline">تذكير واتساب</button>
+              <button onClick={() => onSendReminder(client)} className="mt-1 text-xs font-black text-green-600 dark:text-green-400 hover:underline">تذكير واتساب</button>
             )}
           </div>
           <div className="flex gap-2 w-full md:w-auto">
@@ -97,43 +103,36 @@ const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditCl
       </div>
 
       {/* جدول الأوردرات */}
-      {client.orders && client.orders.length > 0 && (
+      {visibleOrders.length > 0 && (
         <div className="p-0 overflow-x-auto">
           <table className="mobile-cards w-full text-right border-collapse">
             <thead className="bg-gray-50 dark:bg-gray-900/50">
-              <tr className="text-gray-500 dark:text-gray-400 text-[10px] uppercase tracking-wider border-b border-gray-100 dark:border-gray-800">
-                <th className="px-5 py-3 font-bold">التاريخ</th>
-                <th className="px-5 py-3 font-bold">الأصناف</th>
-                <th className="px-5 py-3 font-bold text-center">ملاحظات</th>
-                <th className="px-5 py-3 font-bold">الحالة</th>
-                <th className="px-5 py-3 font-bold text-center">تغيير سريع</th>
-                <th className="px-5 py-3 font-bold text-center">الإجمالي</th>
-                <th className="px-5 py-3 font-bold text-center">المدفوع</th>
-                <th className="px-5 py-3 font-bold text-center">المتبقي</th>
-                <th className="px-5 py-3 font-bold text-center">الإجراء</th>
+              <tr className="text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider border-b border-gray-100 dark:border-gray-800">
+                <th className="px-2 py-3 font-bold">التاريخ</th>
+                <th className="px-2 py-3 font-bold">الأصناف</th>
+                <th className="px-2 py-3 font-bold text-center">ملاحظات</th>
+                <th className="px-2 py-3 font-bold">الحالة</th>
+                <th className="px-2 py-3 font-bold text-center">الإجمالي</th>
+                <th className="px-2 py-3 font-bold text-center">المدفوع</th>
+                <th className="px-2 py-3 font-bold text-center">المتبقي</th>
+                <th className="px-2 py-3 font-bold text-center">الإجراء</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50 dark:divide-gray-800 text-sm">
-              {client.orders
-                .slice()
-                .reverse()
-                .map((order, idx) => {
-                  const originalIndex = client.orders.length - 1 - idx;
-                  return (
-                    <OrderRow
-                      key={idx}
-                      order={order}
-                      originalIndex={originalIndex}
-                      client={client}
-                      onEditOrder={onEditOrder}
-                      onDeleteOrder={onDeleteOrder}
-                      onUpdateStatus={onUpdateStatus}
-                      onShowNotes={onShowNotes}
-                      onReturnOrder={onReturnOrder}
-                      onSendInvoice={onSendInvoice}
-                    />
-                  );
-                })}
+              {visibleOrders.map(({ order, originalIndex }) => (
+                <OrderRow
+                  key={originalIndex}
+                  order={order}
+                  originalIndex={originalIndex}
+                  client={client}
+                  onEditOrder={onEditOrder}
+                  onDeleteOrder={onDeleteOrder}
+                  onUpdateStatus={onUpdateStatus}
+                  onShowNotes={onShowNotes}
+                  onReturnOrder={onReturnOrder}
+                  onSendInvoice={onSendInvoice}
+                />
+              ))}
             </tbody>
           </table>
         </div>

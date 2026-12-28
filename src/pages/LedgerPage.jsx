@@ -3,6 +3,7 @@ import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, serverT
 import { db } from "../firebaseConfig";
 import { expandLedgerPayments } from "../utils/orderAccounting";
 import LedgerTotals, { formatAmount } from "../components/LedgerTotals";
+import { confirmAction, notify } from "../components/Feedback";
 
 const emptyForm = { title: "", type: "expense", amount: "", note: "" };
 
@@ -72,6 +73,7 @@ export default function LedgerPage() {
     }
     setForm(emptyForm);
     setEditingId(null);
+    notify("الحركة اتحفظت");
   };
 
   const startEdit = (entry) => {
@@ -90,9 +92,10 @@ export default function LedgerPage() {
   };
 
   const removeEntry = async (entry) => {
-    if (!window.confirm(`حذف حركة "${entry.title}"؟`)) return;
+    if (!(await confirmAction({ title: `حذف حركة "${entry.title}"؟` }))) return;
     await deleteDoc(doc(db, "ledger", entry.id));
     if (editingId === entry.id) cancelEdit();
+    notify("الحركة اتحذفت");
   };
 
   return <div className="p-4 md:p-8 min-h-screen bg-gray-50/50 dark:bg-gray-900 text-right" dir="rtl">

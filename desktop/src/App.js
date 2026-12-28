@@ -10,6 +10,8 @@ import {
 
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
+import Feedback from "./components/Feedback";
+import { useCollapsedMenu } from "./hooks/useCollapsedMenu";
 
 import ClientsPage from "./pages/ClientsPage";
 import ProfitsPage from "./pages/ProfitsPage";
@@ -27,24 +29,20 @@ import { syncService } from "./services/syncService";
 function LayoutWrapper({ children }) {
   const location = useLocation();
   const hideLayout = location.pathname === "/login";
-
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [menuCollapsed, toggleMenu] = useCollapsedMenu();
 
   return (
     <div className="flex min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
-      {!hideLayout && <Sidebar open={sidebarOpen} setOpen={setSidebarOpen} />}
+      {!hideLayout && <Sidebar collapsed={menuCollapsed} />}
       <div
-        className={`flex-grow transition-all duration-300 ${
-          !hideLayout && sidebarOpen
-            ? "ml-[220px]"
-            : !hideLayout && !sidebarOpen
-            ? "ml-[60px]"
-            : "ml-0"
+        className={`flex-grow min-w-0 transition-[margin] duration-200 motion-reduce:transition-none ${
+          hideLayout ? "" : menuCollapsed ? "md:mr-[70px]" : "md:mr-[220px]"
         }`}
       >
-        {!hideLayout && <Navbar />}
-        <div className="p-4">{children}</div>
+        {!hideLayout && <Navbar menuCollapsed={menuCollapsed} onToggleMenu={toggleMenu} />}
+        <div className="md:p-4">{children}</div>
       </div>
+      <Feedback />
     </div>
   );
 }

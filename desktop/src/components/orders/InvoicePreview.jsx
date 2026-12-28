@@ -7,7 +7,7 @@ const InvoicePreview = React.forwardRef(
       <div className="bg-gray-100 dark:bg-gray-700 p-4 rounded-2xl flex justify-center">
         <div
           ref={ref}
-          className="bg-white p-6 border-2 border-dashed border-gray-300 rounded-xl text-center shadow-md text-black"
+          className="bg-white p-6 border-2 border-dashed border-gray-300 rounded-xl text-center text-black"
           style={{ width: "350px" }}
         >
           <h2 className="text-2xl font-black mb-1 text-gray-800 uppercase italic tracking-tighter">

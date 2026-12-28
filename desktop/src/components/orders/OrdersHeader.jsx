@@ -7,8 +7,8 @@ const OrdersHeader = ({ searchTerm, setSearchTerm, sortBy, setSortBy, statusFilt
       {/* عنوان الصفحة */}
       <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 mt-2">
         <div>
-          <h1 className="text-3xl font-black text-gray-800 dark:text-white tracking-tight uppercase italic">
-            Z O U M A <span className="text-blue-600 dark:text-blue-500 italic">Dashboard</span>
+          <h1 className="text-3xl font-black text-gray-800 dark:text-white tracking-tight">
+            الطلبات
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 font-bold mt-1">إدارة الأوردرات والفواتير</p>
         </div>

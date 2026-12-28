@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import TailwindModal from "./TailwindModal";
+import { confirmAction } from "../Feedback";
 import { createProductLookup, round2, toNumber } from "../../utils/orderAccounting";
 import { previewReturn, suggestedRefund } from "../../utils/orderReturns";
 
@@ -39,8 +40,8 @@ export default function ReturnModal({ client, order, products, onClose, onSave, 
     }
   };
 
-  const cancel = (record) => {
-    if (!window.confirm("إلغاء المرتجع؟ البضاعة هتتخصم من المخزون تاني، والفلوس اللي رجعت هتتحسب مدفوعة.")) return;
+  const cancel = async (record) => {
+    if (!(await confirmAction({ title: "إلغاء المرتجع؟", text: "البضاعة هتتخصم من المخزون تاني، والفلوس اللي رجعت هتتحسب مدفوعة.", confirmLabel: "إلغاء المرتجع" }))) return;
     run(() => onCancelReturn(record.id));
   };
 

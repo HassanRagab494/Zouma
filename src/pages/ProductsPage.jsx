@@ -5,6 +5,7 @@ import { listenToProducts } from "../services/liveData";
 import { addStockToProduct, updateProduct } from "../services/productService";
 import { createBarcode, findByBarcode, isPrintableBarcode, normalizeBarcode } from "../utils/barcode";
 import LabelModal from "../components/products/LabelModal";
+import { confirmAction, notify, notifyError } from "../components/Feedback";
 
 // مكون الموديول الأساسي (تم تحديثه للدارك مود)
 const TailwindModal = ({ show, onClose, title, children, footer }) => {
@@ -94,8 +95,9 @@ function ProductsPage() {
       }
       
       closeAll();
+      notify("المنتج اتحفظ");
     } catch (err) {
-      alert("حدث خطأ أثناء الحفظ: " + err.message);
+      notifyError("حدث خطأ أثناء الحفظ: " + err.message);
     }
   };
 
@@ -109,8 +111,9 @@ function ProductsPage() {
         barcode: normalizeBarcode(productForm.barcode),
       });
       closeAll();
+      notify("المنتج اتحفظ");
     } catch (err) {
-      alert("حدث خطأ أثناء التحديث: " + err.message);
+      notifyError("حدث خطأ أثناء التحديث: " + err.message);
     }
   };
 
@@ -126,10 +129,10 @@ function ProductsPage() {
 
   const saveProduct = async () => {
     const barcode = normalizeBarcode(productForm.barcode);
-    if (barcode && !isPrintableBarcode(barcode)) return alert("الباركود لازم يكون أرقام أو حروف إنجليزي من غير مسافات.");
+    if (barcode && !isPrintableBarcode(barcode)) return notifyError("الباركود لازم يكون أرقام أو حروف إنجليزي من غير مسافات.");
     const sameBarcode = findByBarcode(products, barcode);
     if (sameBarcode && sameBarcode.id !== editingId && sameBarcode.name.trim() !== productForm.name.trim()) {
-      return alert(`الباركود ده مسجل على منتج تاني: ${sameBarcode.name}`);
+      return notifyError(`الباركود ده مسجل على منتج تاني: ${sameBarcode.name}`);
     }
     const existingProduct = products.find(
       (p) => p.name.trim() === productForm.name.trim()
@@ -148,7 +151,7 @@ function ProductsPage() {
   // المستند. المنتج هيختفي فورًا من الويب والديسكتوب مع بعض،
   // ومش هيرجع تاني إلا لو حد استخدم ميزة الاسترجاع بنفسه من الديسكتوب.
   const deleteProduct = async (id, name) => {
-    if (window.confirm(`هل أنت متأكد من حذف المنتج "${name}"؟`)) {
+    if (await confirmAction({ title: `حذف المنتج "${name}"؟`, text: "المنتج هيختفي من المخزون." })) {
       try {
         const ref = doc(db, "products", id);
         const existingSnap = await getDoc(ref);
@@ -163,8 +166,9 @@ function ProductsPage() {
           isSynced: true,
           lastSyncedAt: deletedAt,
         }, { merge: true });
+        notify("المنتج اتحذف");
       } catch (err) {
-        alert("حدث خطأ أثناء الحذف: " + err.message);
+        notifyError("حدث خطأ أثناء الحذف: " + err.message);
       }
     }
   };
@@ -232,19 +236,19 @@ function ProductsPage() {
       {/* ── بانر ملخص المخزون ── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4 mb-4 md:mb-6">
         <div className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 border-r-4 border-r-orange-500 rounded-2xl p-4 md:p-5 shadow-sm hover:-translate-y-1 transition-all duration-300">
-          <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 dark:text-gray-500 mb-1">إجمالي البضاعة بالجملة</p>
+          <p className="text-xs uppercase tracking-wider font-bold text-gray-400 dark:text-gray-500 mb-1">إجمالي البضاعة بالجملة</p>
           <p className="text-xl font-black text-orange-600 dark:text-orange-400">{totalWholesale.toLocaleString()} <span className="text-sm">ج</span></p>
-          <p className="text-[10px] text-gray-400 dark:text-gray-500 font-bold mt-1">يعني البضاعة دي كلفتك</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500 font-bold mt-1">يعني البضاعة دي كلفتك</p>
         </div>
         <div className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 border-r-4 border-r-green-500 rounded-2xl p-4 md:p-5 shadow-sm hover:-translate-y-1 transition-all duration-300">
-          <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 dark:text-gray-500 mb-1">لو بعتها كلها بسعر البيع</p>
+          <p className="text-xs uppercase tracking-wider font-bold text-gray-400 dark:text-gray-500 mb-1">لو بعتها كلها بسعر البيع</p>
           <p className="text-xl font-black text-green-600 dark:text-green-400">{totalSelling.toLocaleString()} <span className="text-sm">ج</span></p>
-          <p className="text-[10px] text-gray-400 dark:text-gray-500 font-bold mt-1">الإيراد المتوقع لو باعت كل حاجة</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500 font-bold mt-1">الإيراد المتوقع لو باعت كل حاجة</p>
         </div>
         <div className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 border-r-4 border-r-blue-500 rounded-2xl p-4 md:p-5 shadow-sm hover:-translate-y-1 transition-all duration-300">
-          <p className="text-[10px] uppercase tracking-wider font-bold text-gray-400 dark:text-gray-500 mb-1">الربح المتوقع</p>
+          <p className="text-xs uppercase tracking-wider font-bold text-gray-400 dark:text-gray-500 mb-1">الربح المتوقع</p>
           <p className="text-xl font-black text-blue-600 dark:text-blue-400">{expectedProfit.toLocaleString()} <span className="text-sm">ج</span></p>
-          <p className="text-[10px] text-gray-400 dark:text-gray-500 font-bold mt-1">سعر البيع − سعر الجملة</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500 font-bold mt-1">سعر البيع − سعر الجملة</p>
         </div>
       </div>
 
@@ -261,7 +265,7 @@ function ProductsPage() {
       <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300">
         <div className="overflow-x-auto custom-scrollbar">
             <table className="mobile-cards w-full text-right border-collapse min-w-[700px]">
-            <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 text-[11px] uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
+            <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
                 <tr>
                 <th className="p-4 font-bold">التسلسل</th>
                 <th className="p-4 font-bold">البضاعة (الاسم)</th>
@@ -317,16 +321,16 @@ function ProductsPage() {
         <div className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-[10px] uppercase tracking-wider font-bold text-gray-500 dark:text-gray-400 mb-1.5 block">التسلسل (تلقائي)</label>
+              <label className="text-xs uppercase tracking-wider font-bold text-gray-500 dark:text-gray-400 mb-1.5 block">التسلسل (تلقائي)</label>
               <input type="number" className="w-full border-2 border-gray-100 dark:border-gray-700 p-3 rounded-xl outline-none font-bold text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-800 transition-colors" value={productForm.serial} onChange={(e) => setProductForm({ ...productForm, serial: e.target.value })} />
             </div>
             <div>
-              <label className="text-[10px] uppercase tracking-wider font-bold text-blue-600 dark:text-blue-400 mb-1.5 block">اسم البضاعة</label>
+              <label className="text-xs uppercase tracking-wider font-bold text-blue-600 dark:text-blue-400 mb-1.5 block">اسم البضاعة</label>
               <input className="w-full border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 rounded-xl outline-none font-black text-gray-800 dark:text-white focus:border-blue-500 dark:focus:border-blue-500 transition-colors" value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} placeholder="مثال: جراب أيفون 13" />
             </div>
           </div>
           <div>
-            <label htmlFor="product-barcode" className="text-[10px] uppercase tracking-wider font-bold text-purple-600 dark:text-purple-400 mb-1.5 block">الباركود (اختياري)</label>
+            <label htmlFor="product-barcode" className="text-xs uppercase tracking-wider font-bold text-purple-600 dark:text-purple-400 mb-1.5 block">الباركود (اختياري)</label>
             <div className="flex gap-2">
               <input id="product-barcode" className="flex-1 min-w-0 border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 rounded-xl outline-none font-bold text-gray-800 dark:text-white focus:border-purple-500 transition-colors" value={productForm.barcode} onChange={(e) => setProductForm({ ...productForm, barcode: e.target.value })} placeholder="اقرا الباركود بالجهاز أو اكتبه" />
               <button type="button" onClick={() => setProductForm({ ...productForm, barcode: createBarcode(products) })} className="bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 px-4 rounded-xl text-sm font-bold whitespace-nowrap">اعمل باركود جديد</button>
@@ -334,15 +338,15 @@ function ProductsPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t dark:border-gray-800 pt-5">
             <div>
-              <label className="text-[10px] uppercase tracking-wider font-bold text-orange-600 dark:text-orange-400 mb-1.5 block">سعر الجملة</label>
+              <label className="text-xs uppercase tracking-wider font-bold text-orange-600 dark:text-orange-400 mb-1.5 block">سعر الجملة</label>
               <input type="number" className="w-full border-2 border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 rounded-xl outline-none text-center font-bold text-gray-800 dark:text-gray-200 focus:border-orange-400 transition-colors" value={productForm.wholesalePrice} onChange={(e) => setProductForm({ ...productForm, wholesalePrice: e.target.value })} />
             </div>
             <div>
-              <label className="text-[10px] uppercase tracking-wider font-bold text-green-600 dark:text-green-400 mb-1.5 block">سعر البيع</label>
+              <label className="text-xs uppercase tracking-wider font-bold text-green-600 dark:text-green-400 mb-1.5 block">سعر البيع</label>
               <input type="number" className="w-full border-2 border-green-200 dark:border-green-800/50 p-3 rounded-xl outline-none text-center font-black text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/10 focus:border-green-500 transition-colors" value={productForm.sellingPrice} onChange={(e) => setProductForm({ ...productForm, sellingPrice: e.target.value })} />
             </div>
             <div>
-              <label className="text-[10px] uppercase tracking-wider font-bold text-blue-600 dark:text-blue-400 mb-1.5 block">الكمية (المخزون)</label>
+              <label className="text-xs uppercase tracking-wider font-bold text-blue-600 dark:text-blue-400 mb-1.5 block">الكمية (المخزون)</label>
               <input type="number" className="w-full border-2 border-blue-200 dark:border-blue-800/50 p-3 rounded-xl outline-none text-center font-black text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/10 focus:border-blue-500 transition-colors" value={productForm.stock} onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })} />
             </div>
           </div>

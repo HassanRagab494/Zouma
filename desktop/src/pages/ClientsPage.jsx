@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { repositories } from "../repositories";
 import { FaWhatsapp, FaPhone } from "react-icons/fa";
 import { useLocalDatabaseChange } from "../hooks/useLocalDatabaseChange";
+import { confirmAction, notify, notifyError } from "../components/Feedback";
 
 function ClientsPage() {
   const [clients, setClients] = useState([]);
@@ -38,14 +39,15 @@ function ClientsPage() {
   useLocalDatabaseChange("customers", fetchClients);
 
   const handleDeleteClient = async (clientId) => {
-    if (!window.confirm("هل أنت متأكد أنك تريد حذف هذا العميل؟")) return;
+    if (!(await confirmAction({ title: "حذف العميل؟", text: "العميل وكل أوردراته هيختفوا من السيستم." }))) return;
     try {
       await repositories.customers.delete(clientId);
       setClients((prev) => prev.filter((c) => c.id !== clientId));
       setSelectedClient(null);
+      notify("العميل اتحذف");
     } catch (err) {
       console.error(err);
-      alert("حدث خطأ أثناء حذف العميل");
+      notifyError("حدث خطأ أثناء حذف العميل");
     }
   };
 
@@ -82,7 +84,7 @@ function ClientsPage() {
 
       <div className="flex justify-between items-center mb-6 bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 transition-colors duration-300">
         <p className="text-gray-700 dark:text-gray-200 font-bold">إجمالي العملاء: <strong className="text-blue-600 dark:text-blue-400 text-lg mx-1">{clients.length}</strong> عميل</p>
-        <span className="text-[10px] sm:text-xs font-black text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-3 py-1.5 rounded-full uppercase tracking-wider">الترتيب: الأعلى مبيعاً</span>
+        <span className="text-xs font-black text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-3 py-1.5 rounded-full uppercase tracking-wider">الترتيب: الأعلى مبيعاً</span>
       </div>
 
       <input
@@ -107,7 +109,7 @@ function ClientsPage() {
                   <div className="flex items-center gap-2 mb-1">
                       <strong className="text-xl text-gray-800 dark:text-white">{client.name}</strong>
                       {client.code && (
-                        <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-[10px] font-black px-2 py-0.5 rounded-md border border-blue-100 dark:border-blue-800/50">#{client.code}</span>
+                        <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-xs font-black px-2 py-0.5 rounded-md border border-blue-100 dark:border-blue-800/50">#{client.code}</span>
                       )}
                   </div>
                   <p className="text-sm text-gray-500 dark:text-gray-400 font-bold mt-1">الهاتف: <span className="font-sans">{client.phone}</span></p>
@@ -166,9 +168,9 @@ function ClientsPage() {
             <h2 className="text-2xl font-black mb-6 text-gray-800 dark:text-white">ملف العميل</h2>
             
             <div className="bg-gray-50 dark:bg-gray-800 p-5 rounded-2xl border border-gray-100 dark:border-gray-700 mb-8 space-y-3 text-sm font-bold text-gray-800 dark:text-gray-200">
-               <div className="flex items-center"><span className="w-20 text-gray-400 dark:text-gray-500 uppercase tracking-widest text-[10px]">الاسم</span> <span>{selectedClient.name}</span></div>
-               <div className="flex items-center"><span className="w-20 text-gray-400 dark:text-gray-500 uppercase tracking-widest text-[10px]">الهاتف</span> <span className="font-sans text-blue-600 dark:text-blue-400">{selectedClient.phone}</span></div>
-               <div className="flex items-center"><span className="w-20 text-gray-400 dark:text-gray-500 uppercase tracking-widest text-[10px]">العنوان</span> <span>{selectedClient.address || "غير مسجل"}</span></div>
+               <div className="flex items-center"><span className="w-20 text-gray-400 dark:text-gray-500 uppercase tracking-widest text-xs">الاسم</span> <span>{selectedClient.name}</span></div>
+               <div className="flex items-center"><span className="w-20 text-gray-400 dark:text-gray-500 uppercase tracking-widest text-xs">الهاتف</span> <span className="font-sans text-blue-600 dark:text-blue-400">{selectedClient.phone}</span></div>
+               <div className="flex items-center"><span className="w-20 text-gray-400 dark:text-gray-500 uppercase tracking-widest text-xs">العنوان</span> <span>{selectedClient.address || "غير مسجل"}</span></div>
             </div>
 
             <h3 className="mt-6 mb-4 font-black text-gray-800 dark:text-white border-r-4 border-blue-500 dark:border-blue-400 pr-3 text-lg">سجل المشتريات (الأوردرات):</h3>
@@ -190,7 +192,7 @@ function ClientsPage() {
                           {order.items ? order.items.map(i => i.name).join(" + ") : (order.name || "أوردر")}
                         </td>
                         <td className="px-4 py-4 font-black text-gray-800 dark:text-gray-100">{Number(order.total || 0).toLocaleString()} ج</td>
-                        <td className="px-4 py-4 text-[10px] text-gray-400 dark:text-gray-500 font-sans tracking-wider">{order.date || "---"}</td>
+                        <td className="px-4 py-4 text-xs text-gray-400 dark:text-gray-500 font-sans tracking-wider">{order.date || "---"}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -7,18 +7,18 @@ const OrdersHeader = ({ searchTerm, setSearchTerm, sortBy, setSortBy, statusFilt
       {/* عنوان الصفحة */}
       <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center mb-4 md:mb-8 gap-4 mt-2">
         <div>
-          <h1 className="text-3xl font-black text-gray-800 dark:text-white tracking-tight uppercase italic">
-            Z O U M A <span className="text-blue-600 dark:text-blue-500 italic">Dashboard</span>
+          <h1 className="text-3xl font-black text-gray-800 dark:text-white tracking-tight">
+            الطلبات
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 font-bold mt-1">إدارة الأوردرات والفواتير</p>
         </div>
       </div>
 
       {/* فلاتر الحالة */}
-      <div className="flex flex-wrap justify-center gap-2 mb-4 md:mb-8 bg-white dark:bg-gray-800 p-3 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 transition-colors">
+      <div className="flex flex-wrap justify-center gap-1.5 md:gap-2 mb-4 md:mb-8 bg-white dark:bg-gray-800 p-3 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 transition-colors">
         <button
           onClick={() => setStatusFilter("ALL")}
-          className={`px-3 md:px-5 py-2.5 md:py-2 rounded-xl font-bold text-sm transition-all ${
+          className={`px-2.5 md:px-5 py-2.5 md:py-2 rounded-xl font-bold text-sm transition-all ${
             statusFilter === "ALL"
               ? "bg-gray-800 dark:bg-gray-100 text-white dark:text-gray-900 shadow-md"
               : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
@@ -30,7 +30,7 @@ const OrdersHeader = ({ searchTerm, setSearchTerm, sortBy, setSortBy, statusFilt
           <button
             key={key}
             onClick={() => setStatusFilter(key)}
-            className={`px-3 md:px-5 py-2.5 md:py-2 rounded-xl font-bold text-sm transition-all ${
+            className={`px-2.5 md:px-5 py-2.5 md:py-2 rounded-xl font-bold text-sm transition-all ${
               statusFilter === key
                 ? `${info.color} text-white shadow-md`
                 : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"

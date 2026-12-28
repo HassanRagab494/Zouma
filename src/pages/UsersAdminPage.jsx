@@ -10,6 +10,7 @@ import {
 } from "firebase/firestore";
 
 import { db } from "../firebaseConfig";
+import { confirmAction, notify } from "../components/Feedback";
 
 function UsersAdminPage() {
   const [users, setUsers] = useState([]);
@@ -93,6 +94,7 @@ function UsersAdminPage() {
     });
 
     resetForm();
+    notify("المستخدم اتحفظ");
   };
 
   // =======================
@@ -119,13 +121,14 @@ function UsersAdminPage() {
     }, { merge: true });
 
     resetForm();
+    notify("المستخدم اتحفظ");
   };
 
   // =======================
   // DELETE USER
   // =======================
   const deleteUser = async (id) => {
-    if (!window.confirm("هل أنت متأكد من حذف هذا المستخدم؟")) return;
+    if (!(await confirmAction({ title: "حذف المستخدم؟", text: "مش هيقدر يدخل السيستم تاني." }))) return;
 
     const userRef = doc(db, "users", id);
     const existingSnap = await getDoc(userRef);
@@ -289,7 +292,7 @@ function UsersAdminPage() {
       <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300">
         <div className="overflow-x-auto custom-scrollbar">
             <table className="mobile-cards w-full text-center whitespace-nowrap">
-            <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 text-[11px] uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
+            <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
                 <tr>
                 <th className="p-4 font-bold">اسم الموظف</th>
                 <th className="p-4 font-bold">البريد الإلكتروني</th>
@@ -308,7 +311,7 @@ function UsersAdminPage() {
                     <tr key={user.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                         <td className="p-4 font-bold text-gray-800 dark:text-gray-200">
                         {user.name}
-                        {user.role === "super_admin" && <span className="ml-2 text-[10px] bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 px-2 py-0.5 rounded font-black">مدير نظام</span>}
+                        {user.role === "super_admin" && <span className="ml-2 text-xs bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 px-2 py-0.5 rounded font-black">مدير نظام</span>}
                         </td>
                         <td data-label="البريد الإلكتروني" className="p-4 text-gray-500 dark:text-gray-400 font-sans">{user.email}</td>
                         <td data-label="الصلاحيات" className="p-4 text-xs">

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { db } from "../firebaseConfig";
 import { restoreBackup } from "../services/backupService";
+import { notifyError } from "../components/Feedback";
 
 function RestorePage() {
   const [file, setFile] = useState(null);
@@ -18,7 +19,7 @@ function RestorePage() {
   };
 
   const handleRestore = async () => {
-    if (!file) return alert("اختار ملف الباك اب أول!");
+    if (!file) return notifyError("اختار ملف الباك اب أول!");
 
     setStatus("loading");
     setLog([]);

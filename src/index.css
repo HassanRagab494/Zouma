@@ -2,16 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-
-
-
-@media (min-width: 768px) {
-  .text-2xl,
-  .md\:text-2xl {
-    margin-top: 3rem !important;
-  }
-}
-
 @media (max-width: 767px) {
   /* أقل من 16px بيخلي الآيفون يعمل زووم لوحده لما تكتب في الخانة */
   input,
@@ -59,9 +49,13 @@
       content: attr(data-label);
       display: block;
       margin-bottom: 0.125rem;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       color: #9ca3af;
     }
   }
+}
+
+.capturing-invoice img {
+  display: inline !important;
 }
