@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { collection, doc, addDoc, setDoc, getDoc, onSnapshot, query, orderBy } from "firebase/firestore";
+import { collection, doc, addDoc, setDoc, getDoc } from "firebase/firestore";
 import { db } from "../firebaseConfig";
+import { listenToProducts } from "../services/liveData";
+import { addStockToProduct, updateProduct } from "../services/productService";
 
 // مكون الموديول الأساسي (تم تحديثه للدارك مود)
 const TailwindModal = ({ show, onClose, title, children, footer }) => {
@@ -28,6 +30,7 @@ function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [openedStock, setOpenedStock] = useState(0);
   
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -48,25 +51,10 @@ function ProductsPage() {
   // كمان بنستبعد أي منتج isDeleted:true عشان المنتجات المحذوفة
   // متفضلش ظاهرة غلط.
   useEffect(() => {
-    const q = query(collection(db, "products"), orderBy("serial", "asc"));
-
-    const unsubscribe = onSnapshot(
-      q,
-      (querySnapshot) => {
-        const list = querySnapshot.docs
-          .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))
-          .filter((item) => !item.isDeleted);
-
-        setProducts(list);
-        setLoading(false);
-      },
-      (err) => {
-        console.error("Error listening to products:", err);
-        setLoading(false);
-      }
-    );
-
-    return () => unsubscribe();
+    return listenToProducts((list) => {
+      setProducts(list.filter((p) => p.serial !== undefined).sort((a, b) => Number(a.serial) - Number(b.serial)));
+      setLoading(false);
+    }, () => setLoading(false));
   }, []);
 
   const executeSave = async (idToUpdate) => {
@@ -81,19 +69,7 @@ function ProductsPage() {
       };
 
       if (idToUpdate) {
-        const ref = doc(db, "products", idToUpdate);
-        const existingSnap = await getDoc(ref);
-        const existing = existingSnap.exists() ? existingSnap.data() : {};
-
-        await setDoc(ref, {
-          ...productData,
-          updatedAt: now,
-          version: Number(existing.version || 0) + 1,
-          isDeleted: false,
-          deletedAt: null,
-          isSynced: true,
-          lastSyncedAt: now,
-        }, { merge: true });
+        await updateProduct(db, idToUpdate, productData, openedStock);
       } else {
         await addDoc(collection(db, "products"), {
           ...productData,
@@ -120,32 +96,11 @@ function ProductsPage() {
 
   const handleUpdateDuplicate = async () => {
     try {
-      const now = new Date().toISOString();
-      const combinedStock = Number(duplicateProduct.stock) + Number(productForm.stock);
-
-      const ref = doc(db, "products", duplicateProduct.id);
-      const existingSnap = await getDoc(ref);
-      const existing = existingSnap.exists() ? existingSnap.data() : {};
-
-      const updatedData = {
-        serial: Number(duplicateProduct.serial), 
+      await addStockToProduct(db, duplicateProduct.id, {
         name: productForm.name,
-        wholesalePrice: Number(productForm.wholesalePrice), 
+        wholesalePrice: Number(productForm.wholesalePrice),
         sellingPrice: Number(productForm.sellingPrice),
-        stock: combinedStock,
-        updatedAt: now,
-        version: Number(existing.version || 0) + 1,
-        isDeleted: false,
-        deletedAt: null,
-        isSynced: true,
-        lastSyncedAt: now,
-      };
-
-      await setDoc(ref, updatedData, { merge: true });
-      const purchaseAmount = Number(productForm.wholesalePrice) * Number(productForm.stock);
-      if (purchaseAmount > 0) await addDoc(collection(db, "ledger"), {
-        title: "بضاعة", type: "expense", amount: purchaseAmount,
-        note: `${productForm.name} — إضافة ${productForm.stock} قطعة`, source: "product", createdAt: now,
+        stock: Number(productForm.stock),
       });
       closeAll();
     } catch (err) {
@@ -206,6 +161,7 @@ function ProductsPage() {
     if (product) {
       setProductForm(product);
       setEditingId(product.id);
+      setOpenedStock(product.stock);
     } else {
       const nextSerial = products.length > 0 ? Math.max(...products.map(p => p.serial)) + 1 : 1;
       setProductForm({ serial: nextSerial, name: "", wholesalePrice: "", sellingPrice: "", stock: "" });

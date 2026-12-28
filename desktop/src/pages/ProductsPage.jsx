@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { repositories } from "../repositories";
 import { useLocalDatabaseChange } from "../hooks/useLocalDatabaseChange";
-import { addProduct, addStockToProduct } from "../services/productService";
+import { addProduct, addStockToProduct, updateProduct } from "../services/productService";
 
 // مكون الموديول الأساسي (تم تحديثه للدارك مود)
 const TailwindModal = ({ show, onClose, title, children, footer }) => {
@@ -29,6 +29,7 @@ function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [openedStock, setOpenedStock] = useState(0);
   
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -69,7 +70,7 @@ function ProductsPage() {
       };
 
       if (idToUpdate) {
-        await repositories.products.update(idToUpdate, productData);
+        await updateProduct(idToUpdate, productData, openedStock);
       } else {
         await addProduct(productData);
       }
@@ -82,7 +83,7 @@ function ProductsPage() {
 
   const handleUpdateDuplicate = async () => {
     try {
-      await addStockToProduct(duplicateProduct, {
+      await addStockToProduct(duplicateProduct.id, {
         name: productForm.name,
         wholesalePrice: Number(productForm.wholesalePrice),
         sellingPrice: Number(productForm.sellingPrice),
@@ -127,6 +128,7 @@ function ProductsPage() {
     if (product) {
       setProductForm(product);
       setEditingId(product.id);
+      setOpenedStock(product.stock);
     } else {
       const nextSerial = products.length > 0 ? Math.max(...products.map(p => p.serial)) + 1 : 1;
       setProductForm({ serial: nextSerial, name: "", wholesalePrice: "", sellingPrice: "", stock: "" });

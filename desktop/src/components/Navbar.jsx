@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { repositories } from "../repositories";
-import { FaBell, FaGift, FaCalendarCheck, FaShoppingCart, FaBoxOpen, FaMoon, FaSun } from "react-icons/fa"; // تمت إضافة أيقونات القمر والشمس
+import { FaBell, FaGift, FaCalendarCheck, FaShoppingCart, FaBoxOpen, FaMoon, FaSun, FaQuestionCircle } from "react-icons/fa"; // تمت إضافة أيقونات القمر والشمس
 import { useNavigate } from "react-router-dom";
+import { localDate } from "../utils/localDate";
+import WhatsNew, { useWhatsNew } from "./WhatsNew";
 
 const Navbar = () => {
   const [notifications, setNotifications] = useState([]);
@@ -9,6 +11,7 @@ const Navbar = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState("all");
   const navigate = useNavigate();
+  const whatsNew = useWhatsNew();
 
   // ستيت للدارك مود
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -31,7 +34,7 @@ const Navbar = () => {
     };
 
     const generateNotifications = (clients, products) => {
-      const today = new Date().toISOString().split("T")[0];
+      const today = localDate();
       const notes = [];
 
       clients.forEach((client) => {
@@ -42,7 +45,7 @@ const Navbar = () => {
           const firstPurchase = new Date(client.firstPurchaseDate);
           const oneYearLater = new Date(firstPurchase);
           oneYearLater.setFullYear(oneYearLater.getFullYear() + 1);
-          if (oneYearLater.toISOString().split("T")[0] === today) {
+          if (localDate(oneYearLater) === today) {
             notes.push({ type: "anniversary", text: `مر سنة على أول شراء للعميل ${client.name}` });
           }
         }
@@ -138,6 +141,15 @@ const Navbar = () => {
             {isDarkMode ? <FaSun size={20} /> : <FaMoon size={20} />}
           </button>
 
+          <button
+            onClick={whatsNew.show}
+            className="text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white transition-colors"
+            title="إيه الجديد؟"
+            aria-label="إيه الجديد؟"
+          >
+            <FaQuestionCircle size={20} />
+          </button>
+
           <div className="relative cursor-pointer text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white transition-colors" onClick={() => setShowModal(true)}>
             <FaBell size={22} />
             {notifications.length > 0 && (
@@ -220,6 +232,7 @@ const Navbar = () => {
       </nav>
 
       <div className="h-[57px] w-full shrink-0"></div>
+      {whatsNew.open && <WhatsNew onClose={whatsNew.close} />}
     </>
   );
 };

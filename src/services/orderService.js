@@ -1,6 +1,7 @@
 import { collection, doc, runTransaction } from "firebase/firestore";
 import {
-  buildOrderAccounting, createProductLookup, findOrderIndex, getStockChanges, toNumber, withLedgerIds,
+  buildOrderAccounting, createProductLookup, findOrderIndex, getOrderPayments, getStockChanges,
+  ledgerEntryForOrder, stockShortageMessage, toNumber, withLedgerIds,
 } from "../utils/orderAccounting";
 
 // كل عملية هنا بتعدّل الأوردر والمخزون والدفتر في transaction واحدة:
@@ -24,7 +25,7 @@ async function changeOrders(db, clientId, change) {
     const createId = () => doc(collection(db, "ledger")).id;
     const orders = withLedgerIds(clientId, client.orders);
 
-    const { orders: nextOrders, ledgerId, order, stockChanges = new Map() } = change(orders, createId);
+    const { orders: nextOrders, ledgerId, order, previous, stockChanges = new Map() } = change(orders, createId);
 
     // Firestore لازم كل القراءات تكون قبل أي كتابة
     const ledgerRef = doc(db, "ledger", ledgerId);
@@ -33,7 +34,14 @@ async function changeOrders(db, clientId, change) {
       [...stockChanges.keys()].map((id) => tx.get(doc(db, "products", id)))
     );
 
+    const shortage = stockShortageMessage(
+      productSnaps.filter((snap) => snap.exists()).map((snap) => ({ ...snap.data(), id: snap.id })), stockChanges
+    );
+    if (shortage) throw new Error(shortage);
+
     const now = new Date().toISOString();
+    const existing = ledgerSnap.exists() ? ledgerSnap.data() : null;
+    if (order) order.payments = getOrderPayments(order, previous, existing, now);
     tx.update(clientRef, { orders: nextOrders, ...syncFields(client, now) });
 
     productSnaps.forEach((snap) => {
@@ -45,20 +53,9 @@ async function changeOrders(db, clientId, change) {
       });
     });
 
-    const paid = order ? toNumber(order.paidAmount) : 0;
-    if (paid > 0) {
-      const existing = ledgerSnap.exists() ? ledgerSnap.data() : null;
-      // تاريخ التحصيل بيفضل زي ما هو طول ما المبلغ ماتغيرش، عشان مايتنقلش لشهر تاني
-      const keepDate = existing?.createdAt && toNumber(existing.amount) === paid;
-      tx.set(ledgerRef, {
-        title: "تحصيل طلبات", type: "income", amount: paid,
-        note: `دفعة من ${client.name || "عميل"}`,
-        source: "order", sourceId: ledgerId,
-        createdAt: keepDate ? existing.createdAt : now,
-      }, { merge: true });
-    } else if (ledgerSnap.exists()) {
-      tx.delete(ledgerRef);
-    }
+    const entry = ledgerEntryForOrder(order, client.name, existing, now);
+    if (entry) tx.set(ledgerRef, entry, { merge: true });
+    else if (existing) tx.delete(ledgerRef);
   });
 }
 
@@ -84,7 +81,7 @@ export function saveOrder(db, { clientId, form, products, editing = null }) {
     if (order.status !== "DELIVERED") delete order._originalPaidAmount;
     const next = [...orders];
     next[position] = order;
-    return { orders: next, ledgerId, order, stockChanges: getStockChanges(previous?.items, order.items) };
+    return { orders: next, ledgerId, order, previous, stockChanges: getStockChanges(previous?.items, order.items) };
   });
 }
 
@@ -117,6 +114,6 @@ export function changeOrderStatus(db, { clientId, order, index, status }) {
     }
     const next = [...orders];
     next[position] = updated;
-    return { orders: next, ledgerId: current.ledgerId, order: updated };
+    return { orders: next, ledgerId: current.ledgerId, order: updated, previous: current };
   });
 }
