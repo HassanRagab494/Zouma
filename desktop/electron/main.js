@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, net, protocol } = require("electron");
+const { app, BrowserWindow, ipcMain, net, protocol, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { pathToFileURL } = require("url");
@@ -41,6 +41,13 @@ function createWindow() {
 
   mainWindow.once("ready-to-show", () => {
     mainWindow.show();
+  });
+
+  // واتساب بيرفض يفتح جوه نافذة البرنامج، فبيتفتح في متصفح الجهاز. نافذة الطباعة بتفضل هنا
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (!url.startsWith("https://wa.me/")) return { action: "allow" };
+    shell.openExternal(url).catch((error) => console.error("Could not open WhatsApp", error));
+    return { action: "deny" };
   });
 
   if (isDev) {

@@ -47,6 +47,7 @@ export function addStockToProduct(id, added) {
       name: added.name,
       wholesalePrice: added.wholesalePrice,
       sellingPrice: added.sellingPrice,
+      barcode: added.barcode || current.barcode || "",
       stock: Number(current.stock || 0) + Number(added.stock),
     },
     extra: purchaseEntry(added, `${added.name} — إضافة ${added.stock} قطعة`),

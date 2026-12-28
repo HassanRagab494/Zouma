@@ -1,47 +1,11 @@
-import React, { useState } from "react";
-import TailwindModal from "./orders/TailwindModal";
-import { LEDGER_LOCK } from "../constants/ledgerLock";
-import { verifyPassword } from "../utils/passwordHash";
+import React from "react";
+import AmountsPasswordModal from "./AmountsPasswordModal";
 
 const HIDDEN = "••••••";
 
 export const formatAmount = (amount, visible) => (visible ? `${amount.toLocaleString()} ج` : HIDDEN);
 
 export default function LedgerTotals({ income, expenses, visible, asking, onAsk, onCancel, onUnlock, onHide }) {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const resetForm = () => {
-    setPassword("");
-    setError("");
-  };
-
-  const submit = async (event) => {
-    event.preventDefault();
-    setError("");
-    setBusy(true);
-    try {
-      if (await verifyPassword(password, LEDGER_LOCK)) {
-        resetForm();
-        onUnlock();
-      } else {
-        setPassword("");
-        setError("الباسورد غلط");
-      }
-    } catch (err) {
-      console.error(err);
-      setError("تعذر التحقق من الباسورد. حاول تاني.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const closeModal = () => {
-    resetForm();
-    onCancel();
-  };
-
   const show = (amount) => formatAmount(amount, visible);
 
   return <div className="mb-6">
@@ -53,12 +17,6 @@ export default function LedgerTotals({ income, expenses, visible, asking, onAsk,
       <div className="bg-red-50 dark:bg-red-900/20 p-5 rounded-2xl border border-red-100 dark:border-red-800"><span className="text-sm font-bold text-red-700 dark:text-red-400">إجمالي الخارج</span><strong className="block text-2xl text-red-700 dark:text-red-300">{show(expenses)}</strong></div>
       <div className="bg-blue-50 dark:bg-blue-900/20 p-5 rounded-2xl border border-blue-100 dark:border-blue-800"><span className="text-sm font-bold text-blue-700 dark:text-blue-400">الرصيد</span><strong className="block text-2xl text-blue-700 dark:text-blue-300">{show(income - expenses)}</strong></div>
     </div>
-    <TailwindModal show={asking} onClose={closeModal} title="إظهار الأرقام">
-      <form onSubmit={submit} className="space-y-4">
-        <input autoFocus required type="password" autoComplete="new-password" placeholder="باسورد الأرقام" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full border-2 border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100 rounded-xl p-3 font-bold" />
-        {error && <p role="alert" className="text-sm font-bold text-red-600 dark:text-red-400">{error}</p>}
-        <button disabled={busy} className="w-full bg-blue-600 text-white rounded-xl font-black p-3 hover:bg-blue-700 disabled:opacity-60">إظهار</button>
-      </form>
-    </TailwindModal>
+    <AmountsPasswordModal show={asking} onUnlock={onUnlock} onCancel={onCancel} />
   </div>;
 }

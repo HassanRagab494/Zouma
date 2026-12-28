@@ -1,20 +1,26 @@
 import React from "react";
 import { ORDER_STATUSES } from "../../constants/orderStatuses";
 
-const OrderRow = ({ order, originalIndex, client, onEditOrder, onDeleteOrder, onUpdateStatus, onShowNotes }) => {
+const OrderRow = ({ order, originalIndex, client, onEditOrder, onDeleteOrder, onUpdateStatus, onShowNotes, onReturnOrder, onSendInvoice }) => {
   const statusInfo = ORDER_STATUSES[order.status || "NEW"];
   const total = parseFloat(order.total || 0);
   const paid = parseFloat(order.paidAmount || 0);
   const remaining = (total - paid).toFixed(2);
+  const returns = order.returns || [];
+  const returnedTotal = returns.reduce((sum, r) => sum + (parseFloat(r.total) || 0), 0);
+  const hasItems = (order.items || []).length > 0;
   const hasNotes = order.notes && order.notes.trim() !== "";
 
   return (
     <tr className="hover:bg-blue-50/50 dark:hover:bg-gray-700/50 transition-colors">
       <td data-label="التاريخ" className="max-md:col-span-2 px-5 py-4 text-xs text-gray-500 dark:text-gray-400 font-sans tracking-wide">{order.date}</td>
       <td data-label="الأصناف" className="max-md:order-1 px-5 py-4 text-xs max-md:text-sm text-gray-700 dark:text-gray-300 font-bold max-w-[200px] truncate">
-        {order.items && order.items.length > 0
+        {hasItems
           ? order.items.map((i) => `${i.name} (x${i.qty || 1})`).filter(Boolean).join(" + ")
-          : "أوردر"}
+          : returns.length > 0 ? "رجع بالكامل" : "أوردر"}
+        {returns.length > 0 && (
+          <span className="block mt-1 text-[10px] font-black text-orange-600 dark:text-orange-400">↩ مرتجع: {returnedTotal.toLocaleString()} ج</span>
+        )}
       </td>
 
       {/* الملاحظات */}
@@ -68,6 +74,21 @@ const OrderRow = ({ order, originalIndex, client, onEditOrder, onDeleteOrder, on
             className="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 max-md:flex-1 px-3 py-1.5 max-md:py-2.5 rounded-lg text-xs font-bold transition-colors"
           >
             تعديل / عرض
+          </button>
+          {(hasItems || returns.length > 0) && (
+            <button
+              onClick={() => onReturnOrder(client, order, originalIndex)}
+              className="bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 hover:bg-orange-100 dark:hover:bg-orange-900/40 max-md:flex-1 px-3 py-1.5 max-md:py-2.5 rounded-lg text-xs font-bold transition-colors"
+            >
+              مرتجع
+            </button>
+          )}
+          <button
+            onClick={() => onSendInvoice(client, order)}
+            className="bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40 max-md:flex-1 px-3 py-1.5 max-md:py-2.5 rounded-lg text-xs font-bold transition-colors"
+            title="إرسال الفاتورة على واتساب"
+          >
+            واتساب
           </button>
           <button
             onClick={() => onDeleteOrder(client.id, originalIndex)}

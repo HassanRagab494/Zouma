@@ -1,11 +1,47 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import html2canvas from "html2canvas";
 import TailwindModal from "./TailwindModal";
 import InvoicePreview from "./InvoicePreview";
 import { ORDER_STATUSES } from "../../constants/orderStatuses";
+import { findByBarcode, latinDigits } from "../../utils/barcode";
 
 const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentClientId, clients, availableProducts }) => {
   const invoiceRef = useRef(null);
+  const [scan, setScan] = useState("");
+  const [scanMessage, setScanMessage] = useState(null);
+
+  useEffect(() => {
+    setScan("");
+    setScanMessage(null);
+  }, [show]);
+
+  // قارئ الباركود بيكتب الكود وبعده Enter. نفس الصنف مرة تانية بيزود الكمية
+  const addScanned = () => {
+    if (!scan.trim()) return;
+    const product = findByBarcode(availableProducts, scan);
+    setScan("");
+    if (!product) return setScanMessage({ error: true, text: `مفيش منتج مسجل بالباركود ${latinDigits(scan).trim()}` });
+    const inOrder = orderForm.items.filter((i) => i.productId === product.id).reduce((sum, i) => sum + (parseFloat(i.qty) || 1), 0);
+    // الأصناف المحفوظة في الأوردر مخصومة من المخزون أصلاً، والحفظ بيراجع المتاح بالظبط
+    if (Number(product.stock) <= 0) return setScanMessage({ error: true, text: `${product.name}: مفيش كمية متاحة في المخزن` });
+    setScanMessage({ text: `${product.name}: الكمية ${inOrder + 1}` });
+    return setOrderForm((prev) => {
+      const index = prev.items.findIndex((i) => i.productId === product.id);
+      if (index !== -1) {
+        return { ...prev, items: prev.items.map((item, i) => {
+          if (i !== index) return item;
+          const qty = (parseFloat(item.qty) || 1) + 1;
+          const unitPrice = item.unitPrice || (parseFloat(item.price) || 0) / (qty - 1);
+          return { ...item, qty, price: unitPrice * qty };
+        }) };
+      }
+      const item = {
+        productId: product.id, name: product.name, searchQuery: product.name, showDropdown: false,
+        qty: 1, unitPrice: product.sellingPrice, price: product.sellingPrice,
+      };
+      return { ...prev, items: [...prev.items.filter((i) => i.productId || i.name), item] };
+    });
+  };
 
   const subTotal = orderForm.items.reduce((s, i) => s + (parseFloat(i.price) || 0), 0);
   const finalTotal = (subTotal * (1 - (parseFloat(orderForm.discountPercentage || 0) / 100))).toFixed(2);
@@ -90,6 +126,25 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
               + صنف آخر
             </button>
             <span className="font-black text-gray-800 dark:text-white">تفاصيل المشتريات</span>
+          </div>
+
+          <div className="mb-4">
+            <input
+              type="text"
+              aria-label="باركود الصنف"
+              className="w-full border-2 border-purple-200 dark:border-purple-800/50 p-2.5 rounded-lg text-sm text-right outline-none bg-purple-50 dark:bg-purple-900/10 font-bold text-gray-800 dark:text-gray-100 focus:border-purple-500 transition-colors"
+              placeholder="اضغط هنا واقرا الباركود بالجهاز، أو اكتبه واضغط Enter"
+              value={scan}
+              onChange={(e) => setScan(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                addScanned();
+              }}
+            />
+            {scanMessage && (
+              <p role="status" className={`mt-1 text-xs font-bold ${scanMessage.error ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}`}>{scanMessage.text}</p>
+            )}
           </div>
 
           {orderForm.items.map((item, idx) => (
@@ -275,8 +330,8 @@ const OrderModal = ({ show, onClose, orderForm, setOrderForm, onSave, currentCli
                 <ul className="mt-2 space-y-1">
                   {payments.map((payment, i) => (
                     <li key={i} className="flex justify-between bg-gray-50 dark:bg-gray-900/50 px-3 py-1.5 rounded-lg">
-                      <span>دفعة {i + 1}: {new Date(payment.date).toLocaleDateString("ar-EG")}</span>
-                      <span className="text-green-600 dark:text-green-400">{payment.amount} ج</span>
+                      <span>{payment.amount < 0 ? "فلوس رجعت للعميل" : `دفعة ${payments.slice(0, i + 1).filter((p) => p.amount > 0).length}`}: {new Date(payment.date).toLocaleDateString("ar-EG")}</span>
+                      <span className={payment.amount < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>{payment.amount} ج</span>
                     </li>
                   ))}
                 </ul>

@@ -29,6 +29,7 @@ export function addStockToProduct(db, id, added) {
       name: added.name,
       wholesalePrice: added.wholesalePrice,
       sellingPrice: added.sellingPrice,
+      barcode: added.barcode || current.barcode || "",
       stock: Number(current.stock || 0) + added.stock,
     },
     expense: {

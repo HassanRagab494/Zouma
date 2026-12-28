@@ -1,7 +1,7 @@
 /* eslint-disable testing-library/no-node-access */
 import { deleteDoc, getDoc, onSnapshot, runTransaction, setDoc } from "firebase/firestore";
 import { repositories } from "../repositories";
-import { saveOrder, removeOrder, changeOrderStatus } from "./orderService";
+import { saveOrder, removeOrder, changeOrderStatus, returnOrderItems, cancelOrderReturn } from "./orderService";
 import { addProduct, addStockToProduct, updateProduct } from "./productService";
 import { restoreBackup } from "./backupService";
 import { syncService } from "./syncService";
@@ -139,6 +139,59 @@ test("delivering collects the total, and undoing it brings the old payment back"
   expect((await ledger())[0].amount).toBe(50);
   await flush();
   expect(database.getPendingQueue()).toEqual([]);
+});
+
+const returnItems = async (qty, refund, order) => returnOrderItems({
+  clientId: "c1", order: order || (await client()).orders[0], index: 0, lines: [{ index: 0, qty }], refund, products: await products(),
+});
+
+test("a return puts goods back, records the refund, and cancelling it restores everything", async () => {
+  await seed();
+  await saveOrder({ clientId: "c1", form: form(3, 300), products: await products() });
+  await returnItems(1, 100);
+  const [order] = (await client()).orders;
+  expect(order).toMatchObject({ total: "200.00", paidAmount: 200, cost: 120, profit: 80 });
+  expect(order.payments.map((p) => p.amount)).toEqual([300, -100]);
+  expect(await stock()).toBe(8);
+  expect((await ledger())[0]).toMatchObject({ amount: 200, payments: order.payments });
+
+  await cancelOrderReturn({ clientId: "c1", order, index: 0, returnId: order.returns[0].id });
+  expect((await client()).orders[0]).toMatchObject({ total: "300.00", paidAmount: 300, cost: 180, returns: [] });
+  expect(await stock()).toBe(7);
+  expect((await ledger())[0]).toMatchObject({ amount: 300, payments: [{ amount: 300 }] });
+});
+
+test("returning a whole order keeps its payment and refund in the ledger and the cloud", async () => {
+  await seed();
+  await saveOrder({ clientId: "c1", form: form(2, 200), products: await products() });
+  await returnItems(2, 200);
+  await flush();
+  const [order] = (await client()).orders;
+  expect(order).toMatchObject({ items: [], total: "0.00", paidAmount: 0 });
+  expect(cloudDoc("ledger", order.ledgerId)).toMatchObject({ amount: 0, payments: [{ amount: 200 }, { amount: -200 }] });
+  expect(cloudDoc("products", "p1").stock).toBe(10);
+});
+
+test("a return or an edit made from an outdated copy of the order is refused", async () => {
+  await seed();
+  await saveOrder({ clientId: "c1", form: form(3, 300), products: await products() });
+  const [stale] = (await client()).orders;
+  await returnItems(1, 100);
+  await expect(returnItems(1, 100, stale)).rejects.toThrow();
+  await expect(saveOrder({
+    clientId: "c1", form: { ...stale, notes: "x" }, products: await products(), editing: { order: stale, index: 0 },
+  })).rejects.toThrow();
+  expect(await stock()).toBe(8);
+});
+
+test("undoing a delivery after a refund does not bring back money that left", async () => {
+  await seed();
+  await saveOrder({ clientId: "c1", form: form(4, 300), products: await products() });
+  const act = async (status) => changeOrderStatus({ clientId: "c1", order: (await client()).orders[0], index: 0, status });
+  await act("DELIVERED");
+  await returnItems(3, 300);
+  await act("NEW");
+  expect((await client()).orders[0]).toMatchObject({ total: "100.00", paidAmount: 100 });
 });
 
 test("a second payment is added with its own date and the first one stays", async () => {
@@ -338,6 +391,17 @@ describe("the same client changed on the website while this device was offline",
     expect(cloudDoc("ledger", ledgerId).amount).toBe(paid);
     expect((await repositories.ledger.getById(ledgerId)).amount).toBe(paid);
     expect(cloudDoc("products", "p1").stock).toBe(left);
+  });
+
+  test("the same item returned here and on the website goes back to stock once", async () => {
+    const { ledgerId } = await order();
+    await returnOrderItems({ clientId: "c1", order: await order(), index: 0, lines: [{ index: 0, qty: 1 }], refund: 0, products: await products() });
+    editCloud("clients", "c1", { orders: [{ ...webOrder(ledgerId, 1, 50), returns: [{ id: "web", total: 100, refund: 0, items: [] }] }] }, LATER);
+    editCloud("products", "p1", { stock: 9 });
+    await goOnline();
+    expect(cloudDoc("clients", "c1").orders[0].returns.map((r) => r.id)).toEqual(["web"]);
+    expect(cloudDoc("products", "p1").stock).toBe(9);
+    expect(cloudDoc("ledger", ledgerId).amount).toBe(50);
   });
 
   test("an order deleted there but edited here survives with the right stock and ledger", async () => {

@@ -1,7 +1,7 @@
 import React from "react";
 import OrderRow from "./OrderRow";
 
-const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditClient, onDeleteClient, onNewOrder, onEditOrder, onDeleteOrder, onUpdateStatus, onShowNotes }) => {
+const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditClient, onDeleteClient, onNewOrder, onEditOrder, onDeleteOrder, onUpdateStatus, onShowNotes, onReturnOrder, onSendInvoice, onSendReminder }) => {
   const totalSpent = client.orders?.reduce((s, o) => s + (parseFloat(o.total) || 0), 0) || 0;
   const totalPaid  = client.orders?.reduce((s, o) => s + (parseFloat(o.paidAmount) || 0), 0) || 0;
   const totalDebt  = (totalSpent - totalPaid).toFixed(2);
@@ -84,6 +84,9 @@ const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditCl
             <p className={`text-base font-black ${parseFloat(totalDebt) > 0 ? "text-red-600 dark:text-red-400" : "text-gray-400 dark:text-gray-500"}`}>
               {Number(totalDebt).toLocaleString()} ج
             </p>
+            {parseFloat(totalDebt) > 0 && (
+              <button onClick={() => onSendReminder(client)} className="mt-1 text-[11px] font-black text-green-600 dark:text-green-400 hover:underline">تذكير واتساب</button>
+            )}
           </div>
           <div className="flex gap-2 w-full md:w-auto">
             <button onClick={() => onNewOrder(client.id)} className="max-md:flex-1 bg-purple-600 hover:bg-purple-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md shadow-purple-500/30 transition-all">أوردر جديد</button>
@@ -126,6 +129,8 @@ const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditCl
                       onDeleteOrder={onDeleteOrder}
                       onUpdateStatus={onUpdateStatus}
                       onShowNotes={onShowNotes}
+                      onReturnOrder={onReturnOrder}
+                      onSendInvoice={onSendInvoice}
                     />
                   );
                 })}

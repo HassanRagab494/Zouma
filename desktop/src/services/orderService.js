@@ -4,6 +4,7 @@ import {
   buildOrderAccounting, createProductLookup, findOrderIndex, getOrderPayments, getStockChanges,
   ledgerEntryForOrder, stockShortageMessage, toNumber, withLedgerIds,
 } from "../utils/orderAccounting";
+import { applyReturn, sameOrderContent, undoReturn } from "../utils/orderReturns";
 
 // نفس قواعد orderService بتاعة الموقع، بس على قاعدة بيانات الجهاز:
 // الأوردر والمخزون والدفتر بيتسجلوا مع بعض أو مفيش حاجة تتسجل، وبعدها المزامنة بترفعهم.
@@ -34,7 +35,7 @@ async function changeOrders(clientId, change) {
     if (!client || client.isDeleted) throw new Error("العميل غير موجود");
     const orders = withLedgerIds(clientId, client.orders);
 
-    const { orders: nextOrders, ledgerId, order, previous, stockChanges = new Map() } = change(orders);
+    const { orders: nextOrders, ledgerId, order, previous, refund, stockChanges = new Map() } = change(orders);
 
     const ledgerEntry = await repositories.ledger.getById(ledgerId);
     const products = (await Promise.all(
@@ -46,7 +47,7 @@ async function changeOrders(clientId, change) {
 
     const now = new Date().toISOString();
     const activeEntry = ledgerEntry && !ledgerEntry.isDeleted ? ledgerEntry : null;
-    if (order) order.payments = getOrderPayments(order, previous, activeEntry, now);
+    if (order) order.payments = getOrderPayments(order, previous, activeEntry, now, refund);
 
     const operations = [
       { type: "update", tableName: "customers", id: clientId, expectedVersion: client.version, data: { orders: nextOrders } },
@@ -68,6 +69,8 @@ const locate = (orders, order, index) => {
   return found;
 };
 
+const returnIds = (order) => (order.returns || []).map((r) => r.id).join();
+
 // editing = { order, index } للتعديل، أو null لأوردر جديد
 export function saveOrder({ clientId, form, products, editing = null }) {
   const items = form.items.map(({ searchQuery, showDropdown, ...rest }) => rest);
@@ -75,6 +78,8 @@ export function saveOrder({ clientId, form, products, editing = null }) {
   return changeOrders(clientId, (orders) => {
     const position = editing ? locate(orders, editing.order, editing.index) : orders.length;
     const previous = editing ? orders[position] : null;
+    // مرتجع اتسجل أو اتلغى والنافذة مفتوحة: الحفظ كان هيرجّع الأصناف القديمة فوقه
+    if (previous && returnIds(previous) !== returnIds(form)) throw new Error(ORDER_MOVED);
     const ledgerId = previous ? previous.ledgerId : newLedgerId;
     const order = {
       ...form,
@@ -110,14 +115,55 @@ export function changeOrderStatus({ clientId, order, index, status }) {
     const wasDelivered = current.status === "DELIVERED";
     if (status === "DELIVERED" && !wasDelivered) {
       updated._originalPaidAmount = current.paidAmount ?? 0;
-      updated.paidAmount = current.total;
+      // عميل ليه رصيد من مرتجع: اللي دفعه فعلاً مابينقصش
+      if (toNumber(current.paidAmount) < toNumber(current.total)) updated.paidAmount = current.total;
     }
     if (wasDelivered && status !== "DELIVERED") {
-      updated.paidAmount = current._originalPaidAmount ?? current.paidAmount ?? 0;
+      // لو فلوس رجعت للعميل بعد الاستلام، المدفوع مايرجعش أكتر من الموجود فعلاً
+      updated.paidAmount = Math.min(
+        toNumber(current._originalPaidAmount ?? current.paidAmount), toNumber(current.paidAmount)
+      );
       delete updated._originalPaidAmount;
     }
     const next = [...orders];
     next[position] = updated;
     return { orders: next, ledgerId: current.ledgerId, order: updated, previous: current };
+  });
+}
+
+// المرتجع بيتحسب على الأوردر زي ما المستخدم شايفه، فلو اتغير من جهاز تاني لازم يراجعه الأول
+const locateUnchanged = (orders, order, index) => {
+  const position = locate(orders, order, index);
+  if (!sameOrderContent(orders[position], order)) throw new Error(ORDER_MOVED);
+  return position;
+};
+
+// lines = [{ index, qty }] من أصناف الأوردر، و refund الفلوس اللي رجعت للعميل كاش
+export function returnOrderItems({ clientId, order, index, lines, refund, products }) {
+  const returnId = createId();
+  return changeOrders(clientId, (orders) => {
+    const position = locateUnchanged(orders, order, index);
+    const current = orders[position];
+    const updated = applyReturn(current, { id: returnId, lines, refund }, createProductLookup(products));
+    const next = [...orders];
+    next[position] = updated;
+    return {
+      orders: next, ledgerId: current.ledgerId, order: updated, previous: current,
+      refund: { amount: toNumber(refund), returnId }, stockChanges: getStockChanges(current.items, updated.items),
+    };
+  });
+}
+
+export function cancelOrderReturn({ clientId, order, index, returnId }) {
+  return changeOrders(clientId, (orders) => {
+    const position = locateUnchanged(orders, order, index);
+    const current = orders[position];
+    const updated = undoReturn(current, returnId);
+    const next = [...orders];
+    next[position] = updated;
+    return {
+      orders: next, ledgerId: current.ledgerId, order: updated, previous: updated,
+      stockChanges: getStockChanges(current.items, updated.items),
+    };
   });
 }
