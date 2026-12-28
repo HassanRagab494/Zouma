@@ -78,20 +78,20 @@ function ClientsPage() {
   return (
     <div className="p-4 md:p-8 min-h-screen transition-colors duration-300 bg-gray-50/50 dark:bg-gray-900 text-right" dir="rtl">
       
-      <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 mt-2">
+      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center mb-4 md:mb-8 gap-4 mt-2">
           <div>
             <h1 className="text-3xl font-black text-gray-800 dark:text-white tracking-tight">إدارة العملاء </h1>
           </div>
       </div>
 
-      <div className="flex justify-between items-center mb-6 bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 transition-colors duration-300">
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-4 md:mb-6 bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 transition-colors duration-300">
         <p className="text-gray-700 dark:text-gray-200 font-bold">إجمالي العملاء: <strong className="text-blue-600 dark:text-blue-400 text-lg mx-1">{clients.length}</strong> عميل</p>
         <span className="text-[10px] sm:text-xs font-black text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-3 py-1.5 rounded-full uppercase tracking-wider">الترتيب: الأعلى مبيعاً</span>
       </div>
 
       <input
         type="text"
-        className="w-full p-4 bg-white dark:bg-gray-800 border-2 border-gray-100 dark:border-gray-700 rounded-2xl mb-8 focus:border-blue-500 dark:focus:border-blue-500 outline-none transition-all duration-300 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 font-bold shadow-sm"
+        className="w-full p-4 bg-white dark:bg-gray-800 border-2 border-gray-100 dark:border-gray-700 rounded-2xl mb-4 md:mb-8 focus:border-blue-500 dark:focus:border-blue-500 outline-none transition-all duration-300 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 font-bold shadow-sm"
         placeholder="ابحث باسم العميل، رقم الهاتف أو كود العميل..."
         value={searchTerm}
         onChange={(e) => setSearchTerm(e.target.value)}
@@ -157,11 +157,11 @@ function ClientsPage() {
 
       {/* ----------------- مودال تفاصيل العميل ----------------- */}
       {selectedClient && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[2000] p-4 transition-all duration-300" dir="rtl">
-          <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-2xl w-full max-w-2xl p-6 relative max-h-[90vh] overflow-y-auto border border-transparent dark:border-gray-700 custom-scrollbar">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[2000] p-2 sm:p-4 transition-all duration-300" dir="rtl">
+          <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-2xl w-full max-w-2xl p-4 sm:p-6 relative max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto border border-transparent dark:border-gray-700 custom-scrollbar">
             
             <button
-              className="absolute top-5 left-5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 text-2xl font-bold bg-gray-100 dark:bg-gray-800 w-8 h-8 rounded-full flex items-center justify-center pb-1 transition-colors"
+              className="absolute top-5 left-5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 text-2xl font-bold bg-gray-100 dark:bg-gray-800 w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center pb-1 transition-colors"
               onClick={() => setSelectedClient(null)}
             >
               &times;
@@ -179,7 +179,7 @@ function ClientsPage() {
             
             {selectedClient.orders && selectedClient.orders.length > 0 ? (
               <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800">
-                <table className="min-w-full text-sm text-center">
+                <table className="mobile-cards min-w-full text-sm text-center">
                   <thead className="bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-b border-blue-100 dark:border-blue-900/50">
                     <tr>
                       <th className="px-4 py-4 font-black">تفاصيل الطلب</th>
@@ -190,11 +190,11 @@ function ClientsPage() {
                   <tbody className="divide-y divide-gray-50 dark:divide-gray-700 text-gray-700 dark:text-gray-300">
                     {selectedClient.orders.map((order, idx) => (
                       <tr key={idx} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-                        <td className="px-4 py-4 font-bold text-xs leading-relaxed max-w-[200px] truncate" title={order.items ? order.items.map(i => i.name).join(" + ") : (order.name || "أوردر")}>
+                        <td className="px-4 py-4 font-bold text-xs max-md:text-sm leading-relaxed max-w-[200px] truncate" title={order.items ? order.items.map(i => i.name).join(" + ") : (order.name || "أوردر")}>
                           {order.items ? order.items.map(i => i.name).join(" + ") : (order.name || "أوردر")}
                         </td>
-                        <td className="px-4 py-4 font-black text-gray-800 dark:text-gray-100">{Number(order.total || 0).toLocaleString()} ج</td>
-                        <td className="px-4 py-4 text-[10px] text-gray-400 dark:text-gray-500 font-sans tracking-wider">{order.date || "---"}</td>
+                        <td data-label="الإجمالي" className="max-md:col-span-3 px-4 py-4 font-black text-gray-800 dark:text-gray-100">{Number(order.total || 0).toLocaleString()} ج</td>
+                        <td data-label="التاريخ" className="max-md:col-span-3 px-4 py-4 text-[10px] max-md:text-sm text-gray-400 dark:text-gray-500 font-sans tracking-wider">{order.date || "---"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -206,7 +206,7 @@ function ClientsPage() {
 
             <div className="mt-8 pt-6 border-t dark:border-gray-800 flex flex-wrap justify-between items-center gap-3">
               <button
-                className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800/30 px-6 py-2.5 rounded-xl hover:bg-red-600 dark:hover:bg-red-600 hover:text-white dark:hover:text-white transition-all font-bold text-sm"
+                className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800/30 max-md:flex-1 px-6 max-md:px-3 py-2.5 rounded-xl hover:bg-red-600 dark:hover:bg-red-600 hover:text-white dark:hover:text-white transition-all font-bold text-sm"
                 onClick={() => handleDeleteClient(selectedClient.id)}
               >
                 🗑️ حذف العميل نهائياً

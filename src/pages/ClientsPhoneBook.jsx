@@ -145,7 +145,7 @@ const lines = targets
                 <button
                   key={opt.value}
                   onClick={() => setSortBy(opt.value)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all ${
+                  className={`px-3 py-2.5 md:py-1.5 rounded-lg text-xs font-black transition-all ${
                     sortBy === opt.value
                       ? "bg-blue-600 text-white shadow-sm"
                       : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
@@ -165,7 +165,7 @@ const lines = targets
                 <button
                   key={opt}
                   onClick={() => setCopyCount(opt)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all ${
+                  className={`px-3 py-2.5 md:py-1.5 rounded-lg text-xs font-black transition-all ${
                     copyCount === opt
                       ? "bg-green-600 text-white shadow-sm"
                       : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"

@@ -4,11 +4,11 @@ import { ORDER_STATUSES } from "../../constants/orderStatuses";
 const InvoicePreview = React.forwardRef(
   ({ orderForm, client, subTotal, finalTotal, remaining }, ref) => {
     return (
-      <div className="bg-gray-100 dark:bg-gray-700 p-4 rounded-2xl flex justify-center">
+      <div className="bg-gray-100 dark:bg-gray-700 sm:p-4 rounded-2xl flex justify-center">
         <div
           ref={ref}
           className="bg-white p-6 border-2 border-dashed border-gray-300 rounded-xl text-center shadow-md text-black"
-          style={{ width: "350px" }}
+          style={{ width: "350px", maxWidth: "100%" }}
         >
           <h2 className="text-2xl font-black mb-1 text-gray-800 uppercase italic tracking-tighter">
             Z O U M A

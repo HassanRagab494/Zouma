@@ -67,10 +67,10 @@ function RestorePage() {
       </div>
 
       {/* رفع الملف */}
-      <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 p-8 mb-6">
+      <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 md:p-8 mb-6">
         <label className="block mb-6">
           <span className="text-sm font-black text-gray-700 dark:text-gray-300 mb-3 block">اختار ملف الباك اب (.json)</span>
-          <div className="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-2xl p-8 text-center hover:border-blue-400 dark:hover:border-blue-500 transition-colors cursor-pointer">
+          <div className="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-2xl p-6 md:p-8 text-center hover:border-blue-400 dark:hover:border-blue-500 transition-colors cursor-pointer">
             <input
               type="file"
               accept=".json"

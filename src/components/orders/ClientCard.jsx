@@ -13,8 +13,8 @@ const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditCl
     <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors duration-300">
 
       {/* هيدر الكارت */}
-      <div className="bg-gray-50/50 dark:bg-gray-800/50 p-5 flex flex-wrap justify-between items-center border-b border-gray-100 dark:border-gray-700 gap-4">
-        <div className="flex-1 text-right min-w-[250px]">
+      <div className="bg-gray-50/50 dark:bg-gray-800/50 p-4 md:p-5 flex flex-wrap justify-between items-center border-b border-gray-100 dark:border-gray-700 gap-4">
+        <div className="flex-1 text-right min-w-full md:min-w-[250px]">
           <div className="flex items-center gap-2 mb-2 justify-start">
             <h2 className="text-xl font-black text-gray-800 dark:text-white">
               {client.name}
@@ -74,12 +74,12 @@ const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditCl
         </div>
 
         {/* الإحصائيات والأزرار */}
-        <div className="flex items-center gap-4">
-          <div className="text-left border-l pl-4 border-gray-200 dark:border-gray-700 font-bold">
+        <div className="flex max-md:flex-wrap items-center gap-4 w-full md:w-auto">
+          <div className="text-right md:text-left max-md:flex-1 border-l pl-4 border-gray-200 dark:border-gray-700 font-bold">
             <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-widest">المسحوبات</p>
             <p className="text-base font-black text-blue-600 dark:text-blue-400">{totalSpent.toLocaleString()} ج</p>
           </div>
-          <div className="text-left border-l pl-4 border-gray-200 dark:border-gray-700 font-bold">
+          <div className="text-right md:text-left max-md:flex-1 border-l pl-4 border-gray-200 dark:border-gray-700 font-bold">
             <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-widest">المتبقي الكلي</p>
             <p className={`text-base font-black ${parseFloat(totalDebt) > 0 ? "text-red-600 dark:text-red-400" : "text-gray-400 dark:text-gray-500"}`}>
               {Number(totalDebt).toLocaleString()} ج
@@ -88,8 +88,8 @@ const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditCl
               <button onClick={() => onSendReminder(client)} className="mt-1 text-[11px] font-black text-green-600 dark:text-green-400 hover:underline">تذكير واتساب</button>
             )}
           </div>
-          <div className="flex gap-2">
-            <button onClick={() => onNewOrder(client.id)} className="bg-purple-600 hover:bg-purple-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md shadow-purple-500/30 transition-all">أوردر جديد</button>
+          <div className="flex gap-2 w-full md:w-auto">
+            <button onClick={() => onNewOrder(client.id)} className="max-md:flex-1 bg-purple-600 hover:bg-purple-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md shadow-purple-500/30 transition-all">أوردر جديد</button>
             <button onClick={() => onEditClient(client)} className="bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-4 py-2.5 rounded-xl text-sm font-bold transition-all">تعديل</button>
             <button onClick={() => onDeleteClient(client.id, client.name)} className="text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 px-3 py-2.5 rounded-xl transition-all text-lg">🗑️</button>
           </div>
@@ -99,7 +99,7 @@ const ClientCard = ({ client, copiedPhone, onCopyPhone, onOpenWhatsApp, onEditCl
       {/* جدول الأوردرات */}
       {client.orders && client.orders.length > 0 && (
         <div className="p-0 overflow-x-auto">
-          <table className="w-full text-right border-collapse">
+          <table className="mobile-cards w-full text-right border-collapse">
             <thead className="bg-gray-50 dark:bg-gray-900/50">
               <tr className="text-gray-500 dark:text-gray-400 text-[10px] uppercase tracking-wider border-b border-gray-100 dark:border-gray-800">
                 <th className="px-5 py-3 font-bold">التاريخ</th>

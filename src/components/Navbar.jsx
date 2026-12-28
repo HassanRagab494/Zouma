@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { listenToClients, listenToProducts } from "../services/liveData";
-import { FaBell, FaGift, FaCalendarCheck, FaShoppingCart, FaBoxOpen, FaMoon, FaSun, FaQuestionCircle } from "react-icons/fa"; // تمت إضافة أيقونات القمر والشمس
+import { FaBell, FaGift, FaCalendarCheck, FaShoppingCart, FaBoxOpen, FaMoon, FaSun, FaQuestionCircle, FaBars, FaTimes } from "react-icons/fa"; // تمت إضافة أيقونات القمر والشمس
 import { useNavigate } from "react-router-dom";
 import { localDate } from "../utils/localDate";
 import WhatsNew, { useWhatsNew } from "./WhatsNew";
 
-const Navbar = () => {
+const Navbar = ({ menuOpen, onToggleMenu }) => {
   const [notifications, setNotifications] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -121,19 +121,32 @@ const Navbar = () => {
       {/* تم إضافة dark:bg-gray-800 و dark:text-white */}
       <nav className="fixed top-0 left-0 right-0 z-[1030] bg-[#f5f5dc] dark:bg-gray-800 text-black dark:text-white shadow-sm h-[57px] flex items-center px-4 justify-between transition-colors duration-300">
         
+        <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={onToggleMenu}
+          className="md:hidden -ml-2 w-11 h-11 flex items-center justify-center rounded-lg text-gray-700 dark:text-gray-200"
+          aria-label="القائمة"
+          aria-expanded={menuOpen}
+          aria-controls="main-menu"
+        >
+          {menuOpen ? <FaTimes size={20} /> : <FaBars size={20} />}
+        </button>
+
         {/* اللوجو يفضل أن يكون له ظل خفيف أو فلتر أبيض في الدارك مود إذا لزم الأمر */}
         <img
           src="https://f.top4top.io/p_3528e1g670.png"
           alt="Logo"
           className="h-10 object-contain drop-shadow-sm"
         />
+        </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-1 md:gap-4">
           
           {/* زر تبديل الدارك مود */}
           <button 
             onClick={toggleDarkMode} 
-            className="text-gray-600 dark:text-yellow-400 hover:text-gray-900 dark:hover:text-yellow-300 transition-colors"
+            className="p-2.5 md:p-0 text-gray-600 dark:text-yellow-400 hover:text-gray-900 dark:hover:text-yellow-300 transition-colors"
             title={isDarkMode ? "تفعيل الوضع الفاتح" : "تفعيل الوضع الليلي"}
           >
             {isDarkMode ? <FaSun size={20} /> : <FaMoon size={20} />}
@@ -141,14 +154,14 @@ const Navbar = () => {
 
           <button
             onClick={whatsNew.show}
-            className="text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white transition-colors"
+            className="p-2.5 md:p-0 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white transition-colors"
             title="إيه الجديد؟"
             aria-label="إيه الجديد؟"
           >
             <FaQuestionCircle size={20} />
           </button>
 
-          <div className="relative cursor-pointer text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white transition-colors" onClick={() => setShowModal(true)}>
+          <div className="relative cursor-pointer m-2.5 md:m-0 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white transition-colors" onClick={() => setShowModal(true)}>
             <FaBell size={22} />
             {notifications.length > 0 && (
               <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-white bg-red-600 rounded-full shadow border-2 border-[#f5f5dc] dark:border-gray-800">
@@ -159,7 +172,7 @@ const Navbar = () => {
           
           <button
             onClick={handleLogout}
-            className="bg-red-600 hover:bg-red-700 font-bold text-white text-xs px-4 py-1.5 rounded-lg shadow-sm transition-all"
+            className="bg-red-600 hover:bg-red-700 font-bold text-white text-xs px-4 py-2.5 md:py-1.5 max-md:mr-1 rounded-lg shadow-sm transition-all"
           >
             خروج
           </button>
